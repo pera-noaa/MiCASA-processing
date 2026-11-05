@@ -3,7 +3,7 @@
 ## verify_pchip_invariants.r — PCHIP fit invariants
 ##
 ## Loads fit.piqs.rda and validates two invariants the PCHIP fitter is
-## supposed to guarantee by Fritsch-Carlson construction:
+## guarantees by construction (Fritsch-Butland slopes, lib/pchip_fit.r):
 ##
 ##   (a) per-segment sign: f(τ) = a + bτ + cτ² is ≤ 0 (GPP) or ≥ 0 (Rh)
 ##       on τ ∈ [0, L]. Endpoints + interior vertex are checked

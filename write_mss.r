@@ -58,6 +58,7 @@ x.time <- as.numeric(seq(ISOdatetime(y0, m0, 1, 0, 0, 0, tz = "UTC"),
 ## unit-tested standalone by tests/test_mss_fit.r. The QP smoothness
 ## Hessian and constraint matrices depend only on the knot positions,
 ## so build them once here and reuse across every cell.
+source(file.path(Sys.getenv("WORK_DIR", getwd()), "lib", "pchip_fit.r"))  # QP-failure fallback
 source(file.path(Sys.getenv("WORK_DIR", getwd()), "lib", "mss_fit.r"))
 mss.setup <- mss.fit.setup(x.time)
 

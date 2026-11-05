@@ -4,7 +4,7 @@
 ##  - unlimited parabolic (PPM edges, NO limiter): shows what PPM's limiter prevents
 ##  - Steffen-on-cumulative (alt monotone-cubic to Fritsch-Carlson): overshoot
 suppressWarnings(suppressMessages(library(quadprog)))
-source("lib/mss_fit.r"); source("lib/ppm_fit.r")
+source("lib/pchip_fit.r"); source("lib/mss_fit.r"); source("lib/ppm_fit.r")
 P<-new.env(); load("fit.ppm.rda",envir=P)
 x<-as.numeric(seq(as.POSIXct("2001-01-01",tz="UTC"),by="1 month",length.out=length(P$piqsfit.time)+1)); D<-diff(x)
 N<-360*180; M<-length(D); Dm<-matrix(D,N,M,byrow=TRUE)

@@ -110,7 +110,7 @@ def pchip_oncum(x, ybar):
     # Cumulative integral at knots: F(x[0])=0, F(x[k+1]) = F(x[k]) + ybar[k]*delta[k]
     F = np.concatenate(([0.0], np.cumsum(ybar * delta)))
 
-    # Fritsch-Carlson via scipy. PchipInterpolator gives a piecewise cubic.
+    # scipy PchipInterpolator: Fritsch-Butland slopes, as lib/pchip_fit.r. Piecewise cubic.
     pp = PchipInterpolator(x, F, extrapolate=False)
     pp_d = pp.derivative()  # piecewise quadratic, c shape (3, n)
     # scipy PPoly convention: f(t) on segment k = sum c[i,k]*(t - x[k])**(deg - i)

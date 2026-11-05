@@ -1,13 +1,12 @@
 #!/usr/bin/env Rscript
-## pchip_sign_definiteness.r -- evidence for the *scope* of PCHIP's sign claim.
+## pchip_sign_definiteness.r -- evidence for PCHIP's sign claim.
 ##
-## The docs must NOT claim PCHIP is "sign-definite everywhere by construction."
-## Fritsch-Carlson guarantees the cumulative cubic F is monotone at the KNOTS;
-## the derivative quadratic f = F' can still dip the wrong way mid-segment, even
-## on strictly single-signed monthly means. This script reproduces that dip and
-## quantifies the residual, so the "16-57x reduction, not elimination" wording in
-## METHODOLOGY.md / FITTER_COMPARISON.md / V1_TO_V2_JUSTIFICATION.md is backed by
-## a runnable artifact rather than an assertion.
+## A monotone cubic Hermite interpolant of the cumulative has F' >= 0
+## everywhere, so each piece of f = F' keeps the sign of its monthly mean.
+## R's splinefun(method = "monoH.FC") broke that (its single-pass
+## Fritsch-Carlson fix can lower a slope shared with a piece already
+## accepted): worst interior flux -4.2e-02 on strictly positive input. With
+## the Fritsch-Butland slopes in lib/pchip_fit.r this script reports 0.
 ##
 ## Run:  Rscript fitter_diagnostics/pchip_sign_definiteness.r
 ## Pure base R + lib/pchip_fit.r. No netCDF / data dependency.
@@ -53,7 +52,6 @@ for (k in 1:ntrial) {
 }
 cat(sprintf("STRICTLY NEGATIVE input  (%d series): worst interior wrong-sign flux = %.4e\n", ntrial, worst.neg))
 
-cat("\nConclusion: PCHIP-on-cumulative is sign-definite AT THE KNOTS, not everywhere.\n")
-cat("Interior dips occur on single-signed input, so the production sign-flip rate\n")
-cat("(verify_v2 Check 3.1: GPP <=0.94% of cell-hours) is a real reduction vs PIQS\n")
-cat("(<=14.70%), NOT an elimination 'by construction'.\n")
+cat(if (worst.pos == 0 && worst.neg == 0)
+      "\nConclusion: no wrong-sign interior flux -- sign-definite everywhere.\n" else
+      "\nConclusion: wrong-sign interior flux found -- the fitter is NOT sign-definite.\n")

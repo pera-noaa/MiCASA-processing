@@ -88,8 +88,7 @@ mss.fit.cell <- function(x, ybar, setup) {
     error = function(e) NULL)
   if (is.null(sol)) {
     ## QP failed (very pathological input only) -- fall back to PCHIP.
-    fn <- splinefun(x, c(0, cumsum(u * h.seg)), method = "monoH.FC")
-    m  <- fn(x, deriv = 1)
+    m <- pchip.slopes(x, u)
   } else {
     m <- sol$solution
   }

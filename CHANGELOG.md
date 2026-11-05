@@ -4,6 +4,33 @@ Dated engineering entries for the active (`main`) branch. Conceptual /
 methodological reasoning lives in [`docs/PROPOSALS.md`](docs/PROPOSALS.md);
 this file is for "what landed when, and what numbers it moved."
 
+## 2026-11-04 — FIX: PCHIP slopes are Fritsch-Butland, not R's monoH.FC; the fit is now sign-definite
+
+**What.** `lib/pchip_fit.r` computes its knot slopes itself (`pchip.slopes`,
+Fritsch & Butland 1984, doi:10.1137/0905021: weighted harmonic mean of the
+neighbouring monthly means, 0 at a zero or a sign change) instead of calling
+`splinefun(method = "monoH.FC")`. The sign-flip and all-zero branches are gone;
+the rule handles both. `lib/mss_fit.r`'s QP-failure fallback uses the same slopes.
+
+**Why.** R's `monoH.FC` applies the Fritsch-Carlson fix in one forward pass, so
+fixing piece k+1 (or zeroing the slopes beside a zero month) can lower the slope
+piece k shares after k was accepted, e.g. (α, β) = (3.64, 0.5) → (3.64, 0), which is
+not monotone. Found by Andy Jacobson on ODIAC (17.5°E 21.5°S, 2004). The docs had
+attributed the resulting dips to PCHIP itself ("sign-definite at the knots only");
+a monotone cubic is sign-definite everywhere.
+
+| 2026 production, 16,377 cells (monoH.FC: `GFED-CASA/2026/MiCASA.0/fit.piqs.rda`; Fritsch-Butland: refit of its input) | monoH.FC | Fritsch-Butland |
+|---|---|---|
+| GPP wrong-sign pieces (cells) | 26,975 (7,753) | 0 (0) |
+| Rh wrong-sign pieces (cells) | 13 (13) | 0 (0) |
+| `fitter_diagnostics/pchip_sign_definiteness.r` worst interior flux | −4.2e-02 | 0 |
+
+Monthly means and mass are unchanged (the cubic interpolates the cumulative at the
+knots). Knot slopes move by a median 0.2% of each cell's max |monthly mean| (99th
+percentile ~15%, max 32%). The verify_v2 Check 3.1 sign-flip rates were measured
+with `monoH.FC` and are pending re-measurement after the next refit.
+`tests/test_pchip_fit.r` gains three checks that fail on the old slopes.
+
 ## 2026-08-12 — FIX: report negativity of the DELIVERED respiration, not the fit's
 
 **What.** `diurnalize-ERA5.r` now prints, every month:

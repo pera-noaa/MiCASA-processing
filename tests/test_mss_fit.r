@@ -19,6 +19,7 @@ if (!requireNamespace("quadprog", quietly = TRUE)) {
   cat("SKIP: quadprog package not available -- MSS QP fitter not testable here\n")
   quit(status = 0L)
 }
+source(file.path(.repo, "lib", "pchip_fit.r"))  # QP-failure fallback
 source(file.path(.repo, "lib", "mss_fit.r"))
 
 .fail <- 0L

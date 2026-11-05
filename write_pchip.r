@@ -1,12 +1,12 @@
 #!/usr/bin/env Rscript
 ##
 ## Drop-in alternative to write_piqs.r using PCHIP-on-cumulative
-## (Fritsch-Carlson monotone-cubic Hermite, R's stats::splinefun
-## with method="monoH.FC") instead of PIQS-quadratic.
+## (monotone-cubic Hermite with Fritsch-Butland slopes, lib/pchip_fit.r)
+## instead of PIQS-quadratic.
 ##
 ## Mathematical setup: given monthly-mean flux ybar (length n) at
 ## knot times x (length n+1), build the cumulative integral
-## F[k] = sum_{j<k} ybar[j] * (x[j+1] - x[j]), apply Fritsch-Carlson
+## F[k] = sum_{j<k} ybar[j] * (x[j+1] - x[j]), apply Fritsch-Butland
 ## monotone-cubic Hermite interpolation to (x, F), and extract the
 ## piecewise-quadratic derivative as the smoothed flux. Storage
 ## layout matches write_piqs.r (a, b, c per piece per cell), so
@@ -22,8 +22,9 @@
 ## See:
 ##   - tests/bakeoff_pchip.py (Python reference + diagnostic)
 ##   - README.ash methodological note (10) for the full reasoning
-##   - Fritsch & Carlson 1980, "Monotone Piecewise Cubic Interpolation",
-##     SIAM J. Numer. Anal. 17(2) pp 238-246.
+##   - Fritsch & Butland 1984, SIAM J. Sci. Stat. Comput. 5(2) 300-304,
+##     doi:10.1137/0905021 (slopes); Fritsch & Carlson 1980, SIAM J.
+##     Numer. Anal. 17(2) 238-246 (monotone region).
 
 ct.setup()
 source(file.path(Sys.getenv("WORK_DIR", getwd()), "config.r"))
@@ -84,7 +85,7 @@ progress.bar.end(pb)
 
 piqsfit.time <- x.time[1:(length(x.time) - 1)]
 
-## Note: PCHIP padding semantics differ from PIQS. The Fritsch-Carlson
+## Note: PCHIP padding semantics differ from PIQS. The Fritsch-Butland
 ## slope rule is local (uses neighbouring monthly means only), so the
 ## right-edge-padding workaround proposal #1 isn't relevant here -- the
 ## last segment's slope only depends on the last two ybar values.
@@ -96,7 +97,7 @@ piqsfit.meta <- list(fitter      = "pchip",
                      saved.range = range(piqsfit.time),
                      written.at  = format(Sys.time(), tz = "UTC", usetz = TRUE),
                      ## A note for downstream readers comparing across fits.
-                     notes       = "Cubic-Hermite (Fritsch-Carlson) on cumulative; flux f=F' as piecewise quadratic; provably non-negative")
+                     notes       = "Cubic-Hermite (Fritsch-Butland slopes) on cumulative; flux f=F' as piecewise quadratic; provably non-negative")
 
 save(file = "fit.piqs.rda",
      piqsfit.gpp, piqsfit.resp, piqsfit.time, piqsfit.meta)

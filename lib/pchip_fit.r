@@ -1,65 +1,39 @@
 ## lib/pchip_fit.r -- PCHIP-on-cumulative fitter core.
 ##
 ## pchip.fit.cell() is the per-grid-cell smoother that write_pchip.r runs
-## over all 360x180 cells. Given a monthly-mean flux series it fits a
-## Fritsch-Carlson monotone cubic Hermite spline to the cumulative
-## integral and returns the piecewise-quadratic derivative as per-piece
-## (a, b, c) coefficients -- the smoothed sub-monthly flux.
+## over all 360x180 cells. Given a monthly-mean flux series it builds the
+## monotone cubic Hermite interpolant of the cumulative integral and returns
+## its derivative, a piecewise quadratic, as per-piece (a, b, c).
 ##
-## Extracted from write_pchip.r so it can be unit-tested standalone
-## (tests/test_pchip_fit.r) without the netCDF I/O. Pure base R
-## (stats::splinefun); no ct / ncdf4 dependency.
+## Slopes are Fritsch-Butland: a weighted harmonic mean of the two
+## neighbouring means, 0 where either is 0 or they differ in sign. Each slope
+## is then at most 3x either neighbour, so every piece keeps the sign of its
+## mean everywhere, by construction. R's splinefun(method = "monoH.FC") does
+## not: its single-pass Fritsch-Carlson fix can lower a slope shared with a
+## piece it has already accepted.
 ##
-## Fritsch & Carlson 1980, "Monotone Piecewise Cubic Interpolation",
-## SIAM J. Numer. Anal. 17(2) pp 238-246.
+## Fritsch & Butland 1984, "A Method for Constructing Local Monotone
+## Piecewise Cubic Interpolants", SIAM J. Sci. Stat. Comput. 5(2) 300-304,
+## doi:10.1137/0905021. Pure base R; tested by tests/test_pchip_fit.r.
 
-## PCHIP-on-cumulative: per-cell, return list(a,b,c) of length nmon
-## such that piece i is f(t) = a*(t - x[i])^2 + b*(t - x[i]) + c.
+## Knot slopes (length n+1) of the cumulative of ybar over knots x.
+pchip.slopes <- function(x, ybar) {
+  n <- length(ybar); h <- diff(x)
+  m <- c(ybar[1], numeric(n - 1), ybar[n])
+  if (n > 1) {
+    d1 <- ybar[-n]; d2 <- ybar[-1]
+    w1 <- 2 * h[-1] + h[-n]; w2 <- h[-1] + 2 * h[-n]
+    ok <- d1 * d2 > 0
+    m[2:n][ok] <- ((w1 + w2) / (w1 / d1 + w2 / d2))[ok]
+  }
+  m
+}
+
+## Piece k: f(t) = a*(t - x[k])^2 + b*(t - x[k]) + c, integrating to ybar[k].
 pchip.fit.cell <- function(x, ybar) {
-  n <- length(x) - 1
-  delta <- diff(x)
-  ## Fritsch-Carlson is monotone iff input is monotone; cumulative is
-  ## monotone iff all ybar same sign. We pass the SIGN of the data
-  ## explicitly: PCHIP on cum_F where F is non-decreasing for ybar>=0.
-  ## For GPP (ybar <= 0), the cumulative is non-increasing -- we negate
-  ## before fitting so monoH.FC sees a non-decreasing sequence, then
-  ## negate the resulting derivative coefficients.
-  if (all(ybar == 0)) {
-    return(list(a = rep(0, n), b = rep(0, n), c = rep(0, n)))
-  }
-  ## Determine direction. If data is mixed-sign (not the GPP/Rh case
-  ## here, both are unsigned-magnitude), splinefun(monoH.FC) won't
-  ## guarantee monotone -- but it will still return SOMETHING. We
-  ## handle the unsigned case (flip sign if needed).
-  if (mean(ybar) < 0) {
-    ybar.s <- -ybar
-    sign.flip <- -1
-  } else {
-    ybar.s <- ybar
-    sign.flip <- 1
-  }
-  cum.F <- c(0, cumsum(ybar.s * delta))   # length n+1
-  ## R's splinefun with monoH.FC returns a function of t. Internal
-  ## representation can be queried via the function's environment for
-  ## the per-piece slopes.
-  fn <- splinefun(x, cum.F, method = "monoH.FC")
-  ## Sample F' at the knots to get slopes m_k. monoH.FC uses
-  ## Fritsch-Carlson per-knot slopes; calling fn(x, deriv = 1) returns
-  ## the slope EXACTLY at each knot.
-  m <- fn(x, deriv = 1)
-  ## Build the per-piece quadratic. Cubic Hermite on segment k:
-  ##   f(s) = (6s - 6s^2) u_k + (3s^2 - 4s + 1) m_k + (3s^2 - 2s) m_{k+1}
-  ## where s = (t - x[k])/h_k, u_k = (F[k+1] - F[k])/h_k = ybar.s[k],
-  ## h_k = delta[k]. Convert to t coordinates:
-  ##   f(t) = (Q/h^2) (t - x[k])^2 + (L/h) (t - x[k]) + K
-  ## with Q = -6 u + 3 m_k + 3 m_{k+1},
-  ##      L =  6 u - 4 m_k - 2 m_{k+1},
-  ##      K = m_k.
-  u <- ybar.s
-  Q <- -6 * u + 3 * m[1:n] + 3 * m[2:(n + 1)]
-  L <-  6 * u - 4 * m[1:n] - 2 * m[2:(n + 1)]
-  K <- m[1:n]
-  list(a = sign.flip * Q / delta^2,
-       b = sign.flip * L / delta,
-       c = sign.flip * K)
+  n <- length(ybar); h <- diff(x); m <- pchip.slopes(x, ybar)
+  mk <- m[1:n]; mk1 <- m[2:(n + 1)]
+  list(a = (-6 * ybar + 3 * mk + 3 * mk1) / h^2,
+       b = ( 6 * ybar - 4 * mk - 2 * mk1) / h,
+       c = mk)
 }

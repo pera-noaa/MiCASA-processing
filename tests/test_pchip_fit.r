@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 ## Unit tests for lib/pchip_fit.r :: pchip.fit.cell (base R only, CI-runnable).
 ##
-## pchip.fit.cell is the PCHIP-on-cumulative fitter core (Fritsch-Carlson
+## pchip.fit.cell is the PCHIP-on-cumulative fitter core (Fritsch-Butland
 ## monotone cubic Hermite) that write_pchip.r runs per grid cell. These
 ## checks pin its contract on synthetic monthly series, so a regression in
 ## the fitter is caught by CI rather than by a post-production verify_v2 run.
@@ -64,22 +64,52 @@ jumps <- sapply(2:length(ybar),
                 function(k) abs(peval(fit, k - 1, 1) - fit$c[k]))
 check("C1 continuous at interior knots", max(jumps) < 1e-9)
 
-## ---- non-negativity for non-negative input (Fritsch-Carlson guarantee) ----
+## ---- sign-definiteness: every piece keeps the sign of its ybar -------------
+## Worst wrong-sign value over all pieces (analytic min), relative to max|ybar|.
+wrong.sign <- function(x, ybar) {
+  fit <- pchip.fit.cell(x, ybar); h <- diff(x)
+  max(sapply(seq_along(ybar), function(k) {
+    sg <- if (ybar[k] >= 0) 1 else -1
+    a <- sg * fit$a[k]; b <- sg * fit$b[k]; c <- sg * fit$c[k]
+    s <- c(0, h[k], if (a > 0) min(max(-b / (2 * a), 0), h[k]))
+    max(0, -min(a * s^2 + b * s + c))
+  })) / max(abs(ybar))
+}
 ## Sharp seasonality -- the case where the old PIQS-quadratic overshot zero.
-pos      <- pchip.fit.cell(0:5, c(0.1, 5, 0.2, 8, 0.1))
-fmin_pos <- min(sapply(1:5, function(k)
-  min(peval(pos, k, seq(0, 1, length.out = 50)))))
-check("non-negative input -> fit >= 0 everywhere", fmin_pos > -1e-9)
+check("non-negative input -> fit >= 0 everywhere",
+      wrong.sign(0:5, c(0.1, 5, 0.2, 8, 0.1)) < 1e-12)
+## monoH.FC regressions: its single-pass slope fix lowers a slope shared with a
+## piece already checked. Zero year after a small one (ODIAC 17.5E 21.5S, 2000-2024):
+yr.days <- c(0, cumsum(365 + (2000:2024 %% 4 == 0)))
+odiac   <- c(0, 0, 0.000318342614089687, 0.000331540507015657, 5.27759626006155e-05,
+             0, 0, 0, 0, 0, 0.000325872471527362, 0.000340896123487579, 0.000356916378600818,
+             0.0003721646772385, 0.000405329136315044, 0.000398638972945588,
+             0.000416505642876518, 0.000422433552360928, 0.000427072073894311,
+             0.000466427665159157, 0.000436982124200335, 0.000554903761375287,
+             0.000558551678542456, 0.000568824202102953, 0.000579439633833804)
+check("zero year beside a small year -> fit >= 0", wrong.sign(yr.days, odiac) < 1e-12)
+## ... and with no zeros: the next piece's rescale zeroes the shared slope.
+check("strictly positive, rescaled neighbour -> fit >= 0",
+      wrong.sign(0:6, c(0.0130867992100804, 0.410244654077186, 4.99956035651103,
+                        0.946443813700876, 8.30427382725846e-06, 0.0056940527647782)) < 1e-12)
+set.seed(42)
+sweep <- replicate(3000, {
+  h <- exp(runif(8, -2, 2)); y <- rexp(8)^4; y[runif(8) < 0.2] <- 0
+  if (runif(1) < 0.3) y <- y * sample(c(-1, 1), 8, TRUE)    # mixed sign
+  wrong.sign(c(0, cumsum(h)), y)
+})
+check("random sweep (zeros, mixed sign, uneven knots) -> each piece keeps its sign",
+      max(sweep) < 1e-12)
 
-## ---- sign-flip branch: all-negative input (the GPP case) ------------------
-## GPP = -2*NPP is <= 0; the fitter negates, fits, then negates the result.
+## ---- all-negative input (the GPP case) ------------------------------------
+## GPP = -2*NPP is <= 0.
 negbar   <- c(-0.1, -5, -0.2, -8, -0.1)
 neg      <- pchip.fit.cell(0:5, negbar)
 fmax_neg <- max(sapply(1:5, function(k)
   max(peval(neg, k, seq(0, 1, length.out = 50)))))
 check("non-positive input -> fit <= 0 everywhere", fmax_neg < 1e-9)
 errs_neg <- sapply(seq_along(negbar), function(k) abs(pint(neg, k, 1) - negbar[k]))
-check("non-positive input: integral preserved through the sign-flip branch",
+check("non-positive input: integral preserved",
       max(errs_neg) < 1e-9)
 
 if (.fail > 0L) {

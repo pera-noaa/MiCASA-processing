@@ -1136,7 +1136,7 @@ else:
 # Reports the v2−v1 NEE RMS difference at right-edge months vs interior
 # months. Originally a pass/fail test of the PIQS `PAD_RIGHT=2` edge
 # effect — but v2's production fitter is now PCHIP (local Fritsch-
-# Carlson slopes, no edge padding), so that premise no longer holds.
+# Butland slopes, no edge padding), so that premise no longer holds.
 # Kept as an INFO diagnostic; the v2-vs-v1 sanity invariant lives in
 # Check 6.1 (spatial correlation).
 # ======================================================================
@@ -1206,7 +1206,7 @@ else:
     # since the clip can flip the dominant signal.
     # Diagnostic only. This check was built to confirm the PIQS
     # PAD_RIGHT=2 edge effect. v2's production fitter is now PCHIP,
-    # which uses local Fritsch-Carlson slopes and no edge padding, so
+    # which uses local Fritsch-Butland slopes and no edge padding, so
     # "edge differs more than interior" is no longer an invariant --
     # the ratio is reported for inspection, not graded. The v2-vs-v1
     # sanity invariant lives in Check 6.1.
@@ -2784,9 +2784,9 @@ else:
 # ======================================================================
 # ### Check 18.1 — PCHIP per-segment analytic sign
 #
-# PCHIP-on-cumulative is supposed to produce a flux that's ≤ 0 (GPP)
-# or ≥ 0 (Rh) on every segment, by Fritsch-Carlson construction
-# (assuming monotone-direction data). Check this analytically: for
+# PCHIP-on-cumulative produces a flux that's ≤ 0 (GPP) or ≥ 0 (Rh) on
+# every segment, by construction (Fritsch-Butland slopes keep each piece
+# the sign of its monthly mean; the earlier monoH.FC slopes did not). Check this analytically: for
 # each segment, the extremum of f(τ)=Aτ²+Bτ+C on [0, L] occurs at
 # τ=0, τ=L, or τ_v=-B/(2A) (if inside). Reports violation count and
 # max magnitude. INFO-only because mixed-sign monthly data (e.g.
