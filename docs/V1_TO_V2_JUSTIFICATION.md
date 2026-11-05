@@ -58,7 +58,7 @@ The rest of this summary follows the document's structure, one bullet per sectio
   long-term signal.** PIQS produced unphysical sub-monthly fluxes (wrong-sign
   overshoot — GPP as a *source* in **~11%** of GPP cell-hours) and, as a single global
   solve, **rewrote the entire ~303-month published record on every near-real-time
-  (NRT) revision**. PCHIP fixes both (overshoot **→ ≤0.9%**; NRT footprint **→ 0**).
+  (NRT) revision**. PCHIP fixes both (overshoot **→ ≤0.9%**, monoH.FC-era, re-measurement pending; NRT footprint **→ 0**).
   This matters because the **sub-monthly shape is what the inversion ingests**; it is
   *safe* because every fitter is integral-preserving, so the monthly-and-longer budget
   — annual totals, trend, IAV, ENSO/COVID — is **identical by construction** (§0).
@@ -102,7 +102,7 @@ the mass-conserving polar-night clip — are bold.
 
 | # | Change | Type | Impact / status | Where |
 |---|---|---|---|---|
-| 1 | Fitter **PIQS → PCHIP** | A | budget unchanged (integral-preserving); sub-monthly sign-flips ~11% → ≤0.9%; NRT-local | §1 |
+| 1 | Fitter **PIQS → PCHIP** | A | budget unchanged (integral-preserving); sub-monthly sign-flips ~11% → ≤0.9% (monoH.FC-era; fit now sign-definite); NRT-local | §1 |
 | 2 | Respiration driver stays **2-m air** (soil temp = opt-in) | not a change | soil evaluated vs EC: better *seasonally* (12/13, p=0.003) but the diurnalization sets only the within-day shape, where EC mildly favours air (obs amp 0.45 ≈ air 0.40 ≫ soil 0.22). Kept opt-in | §2 |
 | 3.1 | 0.1°→1° aggregation latitude-weight bug fix | A | V1 mis-weighted; <0.01% typical, larger toward poles | §3.1 |
 | 3.2 | Polar-night clip — **mass-conserving by default** | A | closes the ~0.16% median high-latitude GPP gap (redistributes onto lit hours); legacy zero-clip = `MICASA_POLAR_CLIP=plain` | §3.2 |
@@ -210,13 +210,13 @@ integral, C⁰ at knots. Two disqualifying problems for an NRT product:
    respiration sub-monthly. Measured rate on a regenerated PIQS fit
    (`fitter_diagnostics/piqs_score.r`, full 2001–2026 record): **6.55%** of GPP
    cell-hours mean, **14.70%** max (the per-month max is ~11% on the 2020 product);
-   Rh 0.122% / 0.444%. (The PCHIP product's own Check 3.1 is the 0.11%/0.94% below.)
+   Rh 0.122% / 0.444%. (The monoH.FC-era PCHIP product's Check 3.1 is the 0.11%/0.94% below.)
 2. **Non-locality.** PIQS is a single global solve over the entire record, so any
    NRT revision **rewrites the entire ~303-month record** — the published past
    changes every cycle.
 
-**V2 — PCHIP-on-cumulative** (Fritsch & Carlson 1980; `splinefun(method="monoH.FC")`
-/ `scipy PchipInterpolator`). Monotone-cubic Hermite interpolation of the
+**V2 — PCHIP-on-cumulative** (Fritsch & Carlson 1980 monotone region; Fritsch &
+Butland 1984 slopes, as in `scipy PchipInterpolator` / MATLAB `pchip`). Monotone-cubic Hermite interpolation of the
 cumulative integral F(t), differentiated analytically to the flux f = F′ as a
 piecewise quadratic (same `(a,b,c)` storage as PIQS).
 
@@ -224,8 +224,8 @@ Both store the same per-piece quadratic `(a,b,c)` with the same mass-preservatio
 identity; they differ only in how the free coefficient is set. **In one line:** PIQS
 fixes it by a *global* C⁰ continuity solve (couples every month → non-local,
 sign-unconstrained → overshoots in sharply seasonal cells); PCHIP sets it from
-*local* Fritsch-Carlson knot slopes (~1-month revision footprint, sign-definite *at
-the knots* by the monotonicity limiter). Both reproduce the identical monthly mean
+*local* Fritsch–Butland knot slopes (~1-month revision footprint, sign-definite
+*everywhere* by construction). Both reproduce the identical monthly mean
 `ȳᵢ` — hence the budget-invariance (§0). Full equations in **Appendix A**.
 
 ### The constraint trilemma — why every fitter relaxes *something*
@@ -244,7 +244,7 @@ relaxes one axis — *which* one is the whole argument:
 | Method | mass | relaxes | keeps |
 |---|---|---|---|
 | **PIQS (V1)** | ✓ | **boundedness** — overshoots, incl. wrong-sign, *unbounded* | global smoothness, C⁰ |
-| **PCHIP (V2)** | ✓ | strict boundedness → a **bounded ≤1.5×** bump | C⁰ flux, sign-definite at knots, **local** |
+| **PCHIP (V2)** | ✓ | strict boundedness → a **bounded ≤1.5×** bump | C⁰ flux, sign-definite everywhere, **local** |
 | Rymes–Myers (bounded-iterative) | ✓ | strict boundedness → bounded ≤1.45× bump (**same axis as PCHIP**) | sign-**definite**, C⁰, smooth, **local** — competitive (`FITTER_COMPARISON.md` §2.6); not default (iterative, no closed form, emits point values not native `(a,b,c)`) |
 | PPM | ✓ | **global continuity** (small jumps at ~70% of edges) | no overshoot, smooth |
 | minmod-linear | ✓ | **continuity + curvature** | no overshoot |
@@ -275,34 +275,40 @@ implementation-broken tie for PCHIP over Rymes–Myers.
    [117.0, 123.9] PgC/yr (Check 5.1; reproduced 2026-06-21). The PCHIP↔PIQS
    equality of these globals is by the integral-preserving invariant (§0), argued
    not separately diffed.
-2. **A large sub-monthly improvement — a ~16–60× reduction in sign flips, *not*
-   elimination by construction.** PCHIP fits a Fritsch-Carlson *monotone* cubic to
-   the cumulative integral, so the flux f = F′ is sign-definite **at the knots**
-   and overwhelmingly so in the interiors. It is **not** sign-definite *everywhere*
-   by construction: Fritsch-Carlson constrains the cubic's *knot* slopes, and the
-   derivative quadratic can still dip mid-segment even on strictly single-signed
-   input. I reproduced this — worst interior flux **−0.042 on strictly positive
-   monthly means** (0.1% of 20,000 synthetic series carry any wrong-sign dip), see
+2. **The fit is sign-definite everywhere by construction.** A monotone cubic
+   Hermite interpolant of the cumulative F has F′ ≥ 0 everywhere, not just at the
+   knots; Fritsch–Butland slopes (Fritsch & Butland 1984: weighted harmonic mean of
+   the two neighbouring monthly means, 0 if either is 0 or they differ in sign) keep
+   every slope ≤ 3× each neighbour, so (α, β) ∈ [0, 3]² lies inside the monotone
+   region and each piece keeps the sign of its own monthly mean — locally, with no
+   pass-order dependence, mixed-sign series included. *(Supersedes this claim's
+   earlier "16–60× reduction, not elimination" wording, which blamed PCHIP itself.)*
+   The residual was a bug in R's `splinefun(method="monoH.FC")`, the previous
+   fitter: its single forward pass lets the fix of piece k+1, or the zeroing beside
+   a zero month, lower a slope piece k already accepted — e.g. (α, β) = (3.64, 0.5)
+   → (3.64, 0), outside the β = 0 bound α ≤ 3. On the production 2026 fit (305
+   months, 16,377 cells) monoH.FC left **26,975** wrong-sign GPP pieces in 7,753
+   cells (worst −1.24e-06) and **13** Rh pieces in 13 cells; Fritsch–Butland gives
+   **0 and 0**, moving knot slopes by a median 0.2% of each cell's max |monthly
+   mean| (p99 ~15%, max 32%) with monthly means and mass unchanged (the Hermite
+   cubic interpolates F at the knots whatever the slopes).
    [`fitter_diagnostics/pchip_sign_definiteness.r`](../fitter_diagnostics/pchip_sign_definiteness.r)
-   and its committed output `pchip_sign_definiteness_20260621.txt`.
-   What PCHIP buys is a 1–2 order-of-magnitude *reduction* vs PIQS, leaving a small
-   bounded residual: GPP **6.55% → 0.11%** mean (~60×), 14.70% → **0.94%** max
-   (16×); Rh 0.122% → 0.0000% mean, 0.444% → 0.002% max (Check 3.1,
-   `verify_v2_summary_20260621.txt`). Check 18.2 confirms **C⁰ flux continuity**
-   (flux-value |jump| ≤ 1e-12 at knots — i.e. C¹ of the cumulative F; PCHIP is *not*
-   C¹ in the flux, see §5.1). Check 18.1 (INFO)
-   finds **0.646% of GPP *segments*** carry a wrong-sign interior
-   point (max 1.24e-6) — a *different* denominator (segments, not cell-hours), so
-   consistent in order of magnitude rather than a strict cross-check, but it
-   likewise confirms the residual is real and that "sign-definite everywhere" would
-   be false.
-3. **Reduction is rule-based, not tuned** — the knot-level sign-definiteness and
-   the interior reduction come from the Fritsch-Carlson monotonicity rule, not a
-   fitted parameter; the small residual interior dips (and any dark-hour GPP) are
-   then removed by the polar-night clip (§3.2). PIQS's overshoot, by contrast, was
+   (20,000 random series): worst interior wrong-sign flux −0.042 with monoH.FC
+   (committed output `pchip_sign_definiteness_20260621.txt`), 0 with Fritsch–Butland.
+   **Delivered product — monoH.FC-era, re-measurement pending after the next
+   refit:** Check 3.1 sign flips GPP **6.55% → 0.11%** mean (~60×), 14.70% →
+   **0.94%** max (16×); Rh 0.122% → 0.0000% mean, 0.444% → 0.002% max
+   (`verify_v2_summary_20260621.txt`); Check 18.1 (INFO) 0.646% of GPP *segments*
+   with a wrong-sign interior point (max 1.24e-6). Diurnalization can add flips of
+   its own, so 0% is not claimed for the delivered product. Check 18.2 confirms
+   **C⁰ flux continuity** (flux-value |jump| ≤ 1e-12 at knots — i.e. C¹ of the
+   cumulative F; PCHIP is *not* C¹ in the flux, see §5.1).
+3. **Sign-definiteness is rule-based, not tuned** — it comes from the
+   Fritsch–Butland slope rule, not a fitted parameter; any dark-hour GPP is then
+   removed by the polar-night clip (§3.2). PIQS's overshoot, by contrast, was
    an order of magnitude larger and *not* removable without a clip that would
    distort the bulk flux.
-4. **NRT-local** — Fritsch-Carlson slopes use only neighbouring monthly means, so
+4. **NRT-local** — Fritsch–Butland slopes use only neighbouring monthly means, so
    a revision's footprint is ~1 month, vs PIQS rewriting the whole record. This is
    a correctness requirement for a published NRT product, independent of the
    physics. (Locality follows from the slope formula; it is argued, not separately
@@ -310,7 +316,7 @@ implementation-broken tie for PCHIP over Rymes–Myers.
 
 **Verification:** Checks 2.1, 3.1, 6.1, 18.1, 18.2; `tests/test_pchip_fit.r`
 (12 checks, green); `tests/bakeoff_pchip.py` (6 biome cells: 0% flips *on those cells*
-vs PIQS up to 30.91% — the full-grid residual is the ≤0.94% in claim 2, |Δ flux| < 2e-11).
+vs PIQS up to 30.91% — the full-grid monoH.FC-era residual is the ≤0.94% in claim 2, |Δ flux| < 2e-11).
 
 ### Empirical scorecard — production fit + full-year 2020 diurnalize (~4.4 M land cell-months)
 
@@ -323,7 +329,7 @@ for normalizing a sub-monthly excursion).
 |---|---|---|---|---|---|
 | Mass-conserving | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Overshoot peak/env (med / max) | 0.93 / **~10¹⁸** (diverges, see ²) | 0.83 / **1.50** | 0.78 / 1.00 | – / 1.00 | – / 1.00 |
-| GPP wrong-sign (cell-hours, max month) | **~11%** (2020) | **0.1–0.9%** | 0% | 0% | 0% |
+| GPP wrong-sign (cell-hours, max month) | **~11%** (2020) | **0.1–0.9%** (monoH.FC-era) | 0% | 0% | 0% |
 | Daily-fidelity RMSE/env, GPP (**median**) ² | 0.086 | **0.081** | 0.079 | 0.094 | 0.079 |
 | Flux continuity (jump/env med ; % edges) | C⁰ | **0 ; 0%** | 0.018 ; ~70% | 0.10 ; ~93% | **0.25⁴ ; 29%** |
 | **NRT footprint** (months rewritten, +10% revision)³ | **all 303** | **0** | ≤2 | ≤1 | **all 303** |
@@ -711,7 +717,7 @@ non-`quadprog` R checks reproduced green locally (R 4.6.0) for this revision:**
 
 | Suite | Checks | Guards |
 |---|---|---|
-| test_pchip_fit.r | 12 | PCHIP mass / C⁰ flux continuity (= C¹ of F; not C¹ flux) / sign-flip-rate (not sign-definiteness — see §1) |
+| test_pchip_fit.r | 12 | PCHIP mass / C⁰ flux continuity (= C¹ of F; not C¹ flux) / sign-definiteness (Fritsch–Butland; see §1) |
 | test_diurnal.r | 21 | diurnalize transform + q10/lt factors |
 | test_atpk_fit.r | 14 | ATP coherence/variance/sign |
 | test_ppm_fit.r / test_linmm_fit.r | 13 / 11 | PPM & minmod mass/limiter |
@@ -747,10 +753,11 @@ behavior-preserving item maps to a proof in the §4 table.
   clipped dark-hour uptake to restore the monthly mean exactly, so the *shipped* product
   is mass-preserving at high latitudes too (§0/§3.2). `MICASA_POLAR_CLIP=plain` reverts
   to the legacy zero-clip.
-- **PCHIP is not sign-definite everywhere** — it cuts sub-monthly sign flips
-  16–60× vs PIQS but leaves a small bounded residual (≤0.94% of GPP cell-hours;
-  reproduced in `fitter_diagnostics/pchip_sign_definiteness.r`), mopped up by the
-  clip. "Eliminated by construction" would be an overstatement (§1).
+- **Delivered-product sign-flip rate not yet re-measured** — the fit is now
+  sign-definite by construction (Fritsch–Butland; §1), superseding the earlier "not
+  sign-definite everywhere" entry, whose ≤0.94% GPP cell-hour residual was R's
+  single-pass `monoH.FC` bug. Check 3.1 is pending re-measurement after the next
+  refit; diurnalization could add flips of its own.
 - **Respiration driver stays air; soil kept opt-in.** Soil is the better *seasonal*
   respiration driver (12/13 AmeriFlux sites, p=0.003) and is mechanistically appealing,
   but the diurnalization preserves the monthly mean, so only the *within-day shape*
@@ -795,14 +802,15 @@ each piece preserves its integral *and* adjacent pieces share the knot value (C�
 other → non-local; nothing constrains the quadratic's sign, so it overshoots
 through zero in sharply seasonal cells.
 
-**PCHIP-on-cumulative** (Fritsch & Carlson 1980; `lib/pchip_fit.r`) instead works
+**PCHIP-on-cumulative** (Fritsch & Butland 1984 slopes; `lib/pchip_fit.r`) instead works
 on the cumulative integral and is **local**:
 
 ```
 Fₖ = Σ_{i<k} ȳᵢ hᵢ           (F₀ = 0; monotone when the ȳᵢ share a sign)
 secants     mₖ = ȳₖ
-F-C knot slopes dₖ:  dₖ = 0 at a secant sign change,
-                     else |dₖ| ≤ 3·min(|mₖ₋₁|, |mₖ|)   ← monotonicity limiter
+F-B knot slopes dₖ:  dₖ = 0 if mₖ₋₁ or mₖ is 0 or they differ in sign,
+                     else weighted harmonic mean of mₖ₋₁, mₖ
+                     ⇒ |dₖ| ≤ 3·min(|mₖ₋₁|, |mₖ|)   ← inside the monotone region
 ```
 
 The flux is the derivative of the monotone cubic Hermite on `F`; on segment *k*
@@ -820,7 +828,7 @@ aᵢ = Q/hₖ²,   bᵢ = L/hₖ,   cᵢ = K          (signs negated for GPP ≤
 ```
 
 Mass is automatic (`∫₀¹ f ds = mₖ = ȳₖ`). PIQS sets `(a,b,c)` by a *global* C⁰
-system; PCHIP from *local* Fritsch-Carlson knot slopes `dₖ`. Both yield the
+system; PCHIP from *local* Fritsch–Butland knot slopes `dₖ`. Both yield the
 identical `ȳᵢ` — hence the budget-invariance (§0).
 
 ## 8. References
@@ -828,6 +836,7 @@ identical `ȳᵢ` — hence the budget-invariance (§0).
 **Sub-monthly fitter**
 - Rasmussen (1991), *Piecewise integral splines of low degree*, Computers & Geosciences 17(9):1255–1263, doi:10.1016/0098-3004(91)90027-B.
 - Fritsch & Carlson (1980), *Monotone Piecewise Cubic Interpolation*, SIAM J. Numer. Anal. 17(2):238–246, doi:10.1137/0717021.
+- Fritsch & Butland (1984), *A Method for Constructing Local Monotone Piecewise Cubic Interpolants*, SIAM J. Sci. Stat. Comput. 5(2):300–304, doi:10.1137/0905021.
 - Colella & Woodward (1984), *The Piecewise Parabolic Method (PPM)*, JCP 54(1):174–201, doi:10.1016/0021-9991(84)90143-8.
 - van Leer (1979), *Towards the ultimate conservative difference scheme V*, JCP 32(1):101–136, doi:10.1016/0021-9991(79)90145-1.
 - Boneva, Kendall & Stefanov (1971), *Spline transformations*, JRSS-B 33(1):1–70.

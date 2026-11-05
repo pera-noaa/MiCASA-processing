@@ -12,9 +12,9 @@ monthly means by construction. Several fitters live in the tree, all
 producing the same on-disk format (`fit.piqs.rda` with three
 coefficients per piece per cell); see [`FITTER_COMPARISON.md`](FITTER_COMPARISON.md) for the full comparison:
 
-- **`write_pchip.r`** — **production default** (Fritsch-Carlson monotone cubic;
-  local; sign-definite at knots — 16–60× fewer sub-monthly sign flips than PIQS,
-  not zero; a bounded ~1.5x within-piece bump)
+- **`write_pchip.r`** — **production default** (monotone cubic, Fritsch-Butland
+  slopes; local; sign-definite everywhere by construction; a bounded ~1.5x
+  within-piece bump)
 - **`write_ppm.r`** — selectable alternative (PPM limited parabolic; zero
   overshoot but reintroduces small month-edge discontinuities; daily fidelity
   statistically tied with PCHIP — see (17))
@@ -30,33 +30,34 @@ fitter records itself in `piqsfit.meta$fitter`).
 
 ### PCHIP-on-cumulative (default)
 
-Fritsch-Carlson monotone-cubic Hermite interpolation applied to the
-cumulative integral F(t) at the knot times, then differentiated
+Monotone cubic Hermite interpolation (Fritsch-Butland slopes) applied to
+the cumulative integral F(t) at the knot times, then differentiated
 analytically to get the flux f = F′ as a piecewise quadratic.
 
 Properties:
 
-- F is monotone non-decreasing (Rh) or non-increasing (negated GPP) by
-  Fritsch-Carlson construction — at the **knots**.
-- The flux f = F′ is therefore sign-definite **at the knots** and
-  overwhelmingly so in the interiors, but **not everywhere by
-  construction**: the derivative quadratic can dip the wrong way
-  mid-segment even on strictly single-signed input (reproduced — worst
-  interior flux −0.042 on positive data; see
-  `fitter_diagnostics/pchip_sign_definiteness.r`). In practice this is a
-  **16–60× reduction** in sub-monthly sign flips vs PIQS, not an
-  elimination — the small residual (≤0.94% of GPP cell-hours) is cleared
-  by the polar-night clip / is negligible elsewhere.
+- Each knot slope is a weighted harmonic mean of the two neighbouring
+  monthly means, 0 where either is 0 or they differ in sign, so it is at
+  most 3× either neighbour. That keeps every piece inside the
+  Fritsch-Carlson monotone region: the flux f = F′ keeps the sign of its
+  monthly mean **everywhere**, by construction.
+- Until 2026-11 the slopes came from R's `splinefun(method="monoH.FC")`,
+  whose single-pass Fritsch-Carlson fix can lower a slope shared with a
+  piece already accepted. That, not PCHIP itself, caused the mid-segment
+  wrong-sign dips: 26,975 GPP pieces in 7,753 of 16,377 cells and 13 Rh
+  pieces in the 2026 production fit, 0 after the switch
+  (`fitter_diagnostics/pchip_sign_definiteness.r` reproduces it).
 - f is a piecewise quadratic (derivative of a piecewise cubic Hermite),
   so the storage layout matches PIQS — three coefficients per piece
   per cell.
-- The Fritsch-Carlson slope rule is local (uses neighbouring monthly
+- The Fritsch-Butland slope rule is local (uses neighbouring monthly
   means only), no global solve, ~constant time per cell.
 - C¹-smooth at knots (Hermite by construction).
 - Mass-preserving by construction.
 
-Confirmed reduction in sub-monthly sign-flip rates over the full
-2001-01..2026-03 record (verify_v2 Check 3.1):
+Sub-monthly sign-flip rates over the full 2001-01..2026-03 record
+(verify_v2 Check 3.1), measured with the `monoH.FC` slopes; to be
+re-measured after the next Fritsch-Butland refit:
 
 | Metric | PIQS | PCHIP |
 |---|---|---|
@@ -66,9 +67,12 @@ Confirmed reduction in sub-monthly sign-flip rates over the full
 | Rh cell-hour max | 0.444% | 0.002% |
 
 References:
+- Fritsch & Butland 1984, *A Method for Constructing Local Monotone
+  Piecewise Cubic Interpolants*, SIAM J. Sci. Stat. Comput. 5(2) 300-304,
+  doi:10.1137/0905021 (the slopes used)
 - Fritsch & Carlson 1980, *Monotone Piecewise Cubic Interpolation*,
   SIAM J. Numer. Anal. 17(2) pp 238-246
-- R: `stats::splinefun(method="monoH.FC")`
+- R: `lib/pchip_fit.r :: pchip.slopes` (not `splinefun(method="monoH.FC")`, see above)
 - Python: `scipy.interpolate.PchipInterpolator`
 - See [`bakeoff_pchip.py`](../tests/bakeoff_pchip.py) for the cell-level
   diagnostic and [proposal #10](PROPOSALS.md) for the rationale.

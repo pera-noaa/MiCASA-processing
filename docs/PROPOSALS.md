@@ -38,7 +38,7 @@ MICASA_PIQS_PAD_RIGHT=2 MICASA_PIQS_PAD_LEFT=0 Rscript write_piqs.r
 ```
 
 Note: PCHIP-on-cumulative ([proposal #10](#10-landed-2026-05-04-pchip-on-cumulative-as-the-production-fitter))
-uses local Fritsch-Carlson slopes, so this padding is moot for the
+uses local Fritsch–Butland slopes, so this padding is moot for the
 PCHIP fitter. Kept here for the legacy PIQS fitter and for reference.
 
 ## (2) [LANDED] Active-year refit guard in diurnalize-ERA5.r
@@ -190,8 +190,9 @@ partial-polar-night latitudes; verify Check 2.2 threshold relaxed
 1% → 5% to acknowledge this.
 
 After the PCHIP switch ([#10](#10-landed-2026-05-04-pchip-on-cumulative-as-the-production-fitter))
-this clip is largely redundant (PCHIP's residual sub-monthly leak is small —
-≤0.94% of GPP cell-hours, not zero), but kept as a defensive belt-and-suspenders.
+this clip is largely redundant (the fit is sign-definite by construction since the
+Fritsch–Butland slopes, #10; the earlier ≤0.94% GPP cell-hour residual was R's
+`monoH.FC` bug), but kept as a defensive belt-and-suspenders.
 
 **[UPDATE 2026-06-21] Mass-conserving clip is now the default.** Rather than dropping
 the clipped dark-hour uptake (which left a ~0.16%-median / ~2% p99 high-latitude GPP
@@ -245,24 +246,25 @@ cumulative integral (PCHIP-on-cumulative) — see (10).
 ## (10) [LANDED 2026-05-04] PCHIP-on-cumulative as the production fitter
 
 Build the cumulative monthly integral F at the knot times, apply
-Fritsch-Carlson monotone-cubic Hermite interpolation to F (R's
-`splinefun(method="monoH.FC")`; scipy's `PchipInterpolator` in the
-Python bake-off), then differentiate analytically.
+monotone-cubic Hermite interpolation to F with Fritsch–Butland (1984)
+slopes (`lib/pchip_fit.r`; the rule of scipy's `PchipInterpolator`, used
+in the Python bake-off, and MATLAB's `pchip`), then differentiate
+analytically. Originally R's `splinefun(method="monoH.FC")` — see the
+update below.
 
 Properties:
 
-- F is monotone non-decreasing (Rh) or non-increasing (negated GPP) by
-  Fritsch-Carlson construction — at the **knots**.
-- The flux f = F′ is therefore sign-definite **at the knots** and
-  overwhelmingly so in the interiors, but **not everywhere by
-  construction**: the derivative quadratic can dip mid-segment even on
-  single-signed input (reproduced — `fitter_diagnostics/pchip_sign_definiteness.r`).
-  Net effect: a 16–60× reduction in sub-monthly sign flips vs PIQS
-  (≤0.94% of GPP cell-hours remain), not an elimination.
+- F is monotone non-decreasing (Rh) or non-increasing (negated GPP)
+  everywhere, piece by piece: Fritsch–Butland slopes are ≤ 3× each
+  neighbouring monthly mean, so every piece lies inside the
+  Fritsch–Carlson monotone region.
+- The flux f = F′ is therefore sign-definite **everywhere by
+  construction** — each piece keeps the sign of its own monthly mean,
+  mixed-sign series included.
 - f is a piecewise quadratic (derivative of a piecewise cubic Hermite),
   so the storage layout is identical to PIQS — three coefficients per
   piece. `diurnalize-ERA5.r` needs no change.
-- The Fritsch-Carlson slope rule is local (uses neighbouring monthly
+- The Fritsch–Butland slope rule is local (uses neighbouring monthly
   means only), no global solve, ~constant time per cell.
 - C¹-smooth at knots (Hermite by construction).
 - Mass-preserving by construction.
@@ -276,12 +278,25 @@ transition months), PCHIP is more sensible because it produces flat
 segments at zero rather than oscillating through it.
 
 Bake-off (`tests/bakeoff_pchip.py`) on 6 representative cells confirmed PCHIP
-gives 0% flips *on those cells* (PCHIP is sign-definite at the knots only,
-not 0 by construction; full-grid residual ≤0.94% of GPP cell-hours) vs PIQS
+gives 0% flips *on those cells* vs PIQS
 up to 30.91% (AK Tundra), with absolute flux differences <2e-11 invisible at
 hourly sampling.
-Full-record diurnalize confirmation (25 years, 300 months) shows GPP
-cell-hour mean flip rate 6.55% → 0.12% and Rh effectively zero.
+Full-record diurnalize confirmation (25 years, 300 months; monoH.FC-era)
+shows GPP cell-hour mean flip rate 6.55% → 0.12% and Rh effectively zero.
+
+**[UPDATE] Slopes now Fritsch–Butland; supersedes the "at the knots only,
+16–60× reduction, not elimination" framing.** The ≤0.94% GPP cell-hour
+residual was a bug in R's `monoH.FC`, not PCHIP: its single forward pass
+can lower a slope shared with an already-accepted piece (e.g. (α, β) =
+(3.64, 0.5) → (3.64, 0), outside α ≤ 3). On the 2026 production fit (305
+months, 16,377 cells) monoH.FC left 26,975 wrong-sign GPP pieces in 7,753
+cells (worst −1.24e-06) and 13 Rh pieces in 13 cells; Fritsch–Butland
+gives 0 and 0, with knot slopes moved by a median 0.2% of each cell's max
+|monthly mean| (p99 ~15%, max 32%) and monthly means and mass unchanged.
+`fitter_diagnostics/pchip_sign_definiteness.r` (20,000 random series):
+worst interior wrong-sign flux −0.042 → 0. The 6.55% → 0.12% figure above
+is monoH.FC-era; delivered-product Check 3.1 is pending re-measurement
+after the next refit (diurnalization can add flips of its own).
 
 `write_pchip.r` is now invoked by both `run_record.sh` / `archive/produce_2025_2026.sh` and
 `run_year.sh`; the polar-night clip in `diurnalize-ERA5.r` (note 8) is
@@ -302,7 +317,7 @@ Rejected in favour of PCHIP-on-cumulative because:
   Constrained-quadratic only enforces within-piece; knot values are
   still set by PIQS's global solve and can still flip sign in cells
   with alternating monthly means.
-- PCHIP is closed-form (Fritsch-Carlson is a local algebraic rule);
+- PCHIP is closed-form (Fritsch–Butland is a local algebraic rule);
   constrained-quadratic needs a per-cell QP solve, much more expensive
   at 64,800 cells × 25 years.
 - Constrained-quadratic has feasibility risk (non-negativity + integral
@@ -548,7 +563,7 @@ and concluded:
   `fit.piqs.rda`), so fitters can be A/B'd without clobbering the production fit.
 - **Findings.** Mean-preservation is exact for all candidates (annual 2020 budget
   PCHIP −2.617 vs PPM −2.612 PgC, 0.2%). Overshoot: PCHIP bounded 1.5×, PPM and
-  linear 1.0× (none). 2020 product GPP sign-flips: PCHIP 0.1–0.7%, PPM 0%.
+  linear 1.0× (none). 2020 product GPP sign-flips: PCHIP 0.1–0.7% (monoH.FC-era), PPM 0%.
   Daily-fidelity vs MiCASA's own daily product: PPM < PCHIP < minmod < flat.
   NRT-revision footprint: PCHIP 0 / minmod ≤1 / PPM ≤2 months, **PIQS all 303**.
 - **Continuous integral-preserving linear is unstable** (trapezoidal recursion

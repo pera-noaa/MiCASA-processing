@@ -141,22 +141,30 @@ zero (unphysical sign flips), and its global solve is unstable for NRT (§5).
 
 ### 2.3 PCHIP-on-cumulative (current default)
 **Fritsch & Carlson (1980)**, *SIAM JNA* 17(2):238–246,
-doi:[10.1137/0717021](https://doi.org/10.1137/0717021). Monotone cubic Hermite on
-`F`, differentiated → piecewise-quadratic flux. Knot slopes `dₖ` limited so `F`
-is monotone (`dₖ=0` at sign changes; else `|dₖ|≤3·min(|mₖ₋₁|,|mₖ|)`). On segment
+doi:[10.1137/0717021](https://doi.org/10.1137/0717021) (monotone region);
+**Fritsch & Butland (1984)**, *SIAM J. Sci. Stat. Comput.* 5(2):300–304,
+doi:[10.1137/0905021](https://doi.org/10.1137/0905021) (slopes). Monotone cubic
+Hermite on `F`, differentiated → piecewise-quadratic flux. Knot slopes `dₖ` are
+Fritsch–Butland, as in SciPy `PchipInterpolator` / MATLAB `pchip` (`dₖ=0` if
+`mₖ₋₁` or `mₖ` is 0 or they differ in sign; else their weighted harmonic mean, so
+`|dₖ|≤3·min(|mₖ₋₁|,|mₖ|)`). On segment
 `k`, `s=(t−xₖ)/hₖ`, `uₖ=mₖ`:
 ```
 f(s) = (6s−6s²)·uₖ + (3s²−4s+1)·dₖ + (3s²−2s)·dₖ₊₁
 ```
-`f` is sign-definite **at the knots** by construction (and overwhelmingly so in
-the interiors) — a 16–60× reduction in sign flips vs PIQS, **not zero by
-construction**: the derivative quadratic can still dip mid-segment (reproduced,
-worst −0.042 on single-signed input; `fitter_diagnostics/pchip_sign_definiteness.r`).
-The slope rule is **local**. **Pro:** mass-conserving, strongly (not perfectly)
-sign-preserving, **C⁰-continuous (zero flux jumps)**, local, smooth. **Con:** a
+`f` is sign-definite **everywhere** by construction: every `(α, β)` lies in
+`[0, 3]²`, inside the monotone region, so each piece keeps the sign of its own
+monthly mean. This supersedes the earlier "at the knots only, 16–60× reduction"
+account, whose residual (≤0.94% GPP cell-hours) was R's `monoH.FC` applying the
+Fritsch–Carlson fix in one forward pass, lowering slopes of already-accepted
+pieces; on the 2026 production fit monoH.FC left 26,975 wrong-sign GPP pieces
+(7,753 cells) and 13 Rh, Fritsch–Butland 0 and 0, means and mass unchanged
+(`fitter_diagnostics/pchip_sign_definiteness.r`: worst −0.042 → 0).
+The slope rule is **local**. **Pro:** mass-conserving, sign-definite,
+**C⁰-continuous (zero flux jumps)**, local, smooth. **Con:** a
 bounded ≤1.5× within-piece bump (the `6u·s(1−s)` Hermite term peaks at `1.5u` when
-both knot slopes vanish — a month flanked by near-zero neighbours) and a small
-residual sign-flip rate (≤0.94% GPP cell-hours) in near-zero cells (§4).
+both knot slopes vanish — a month flanked by near-zero neighbours). The delivered-
+product sign-flip rate in §4 is monoH.FC-era, pending re-measurement.
 
 ### 2.4 Integral-preserving linear (MUSCL / slope-limited)
 **van Leer (1979)**, *JCP* 32(1):101–136,
@@ -266,7 +274,7 @@ Reproducible from `fitter_diagnostics/` (§7). Uncertainty shown where it matter
 |---|---|---|---|---|---|
 | Mass-conserving | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Overshoot peak/env (med / max) | 0.93 / **~10¹⁸** | 0.83 / **1.50** | 0.78 / **1.00** | / 1.00 | / 1.00 |
-| GPP sign-flips, 2020 product (cell-hours, max mo) | **~11%** | 0.1–0.9% | **0%** | 0% | 0% |
+| GPP sign-flips, 2020 product (cell-hours, max mo) | **~11%** | 0.1–0.9% (monoH.FC-era) | **0%** | 0% | 0% |
 | Daily-fidelity RMSE/env, GPP — med [IQR] (mean)¹ | 0.086 (18.6)² | 0.081 [.041,.148] (0.151) | 0.079 [.039,.147] (0.149) | 0.094 (0.159) | (0.181) |
 | Daily-fidelity RMSE/env, RESP (mean) | 0.128 | 0.128 | 0.125 | 0.130 | 0.145 |
 | Within-month structure (grad/env, med) | high | 0.111 | 0.060 | 0.031 | 0 |
@@ -321,8 +329,8 @@ fitting (the fit is nonlinear, so they differ). Both derived from the same
 (heterogeneous sub-pixel phenology averaging the 1.5x bump down) does not
 materialise: for smooth monthly seasonal cycles the fitter is *nearly linear*,
 so fit-then-average and average-then-fit nearly commute. Fit-0.1-then-average
-does preserve sign-definiteness, but PCHIP-at-1deg already achieves that to
-≤0.94% residual (§4). Not
+does preserve sign-definiteness, but PCHIP-at-1deg is already sign-definite by
+construction (§2.3). Not
 worth the 100x-2400x fit cost + a 0.1deg monthly cat. (Could still matter for a
 flux field that is genuinely sub-cell heterogeneous in *shape*, not just level.)
 
@@ -539,7 +547,7 @@ PIQS to PCHIP. Two PIQS properties are disqualifying for an NRT product:
 1. **Overshoot through zero.** Measured 2026-06-18 on the same 2020 diurnalize:
    up to **~11% of GPP cell-hours wrong-sign** (plant emitting CO₂), and a
    fidelity mean wrecked by ~10¹⁸ overshoot-tail cells. The local sign-definite
-   methods remove this: PCHIP 0.1–0.9%, PPM/minmod 0%.
+   methods remove this: PCHIP 0.1–0.9% (monoH.FC-era; fit now sign-definite, §2.3), PPM/minmod 0%.
 2. **Global solve ⇒ NRT non-reproducibility.** PIQS couples every knot to every
    month, so appending/revising the latest vNRT month (which MiCASA's stream does
    in place) re-solves and changes **all 303 historical months** — the published
@@ -554,10 +562,11 @@ These are the grounds; both are already addressed by the V2 (PCHIP) default.
 
 1. **Keep PCHIP as the default.** It is local, sign-definite, mass-conserving,
    and the **only** method with zero flux jumps (continuity is the smoother's
-   raison d'être). Its blemishes — a bounded ≤1.5× bump (shown physical) and a
-   ~0.1–0.9% residual sign-flip rate — are minor.
+   raison d'être). Its blemish — a bounded ≤1.5× bump (shown physical) — is minor;
+   the ~0.1–0.9% product sign-flip rate was the monoH.FC fitter's, pending
+   re-measurement with Fritsch–Butland.
 2. **PPM and minmod are selectable alternatives, not improvements.** PPM trades
-   PCHIP's small residual for zero overshoot, but **reintroduces month-edge
+   PCHIP's bounded ≤1.5× bump for zero overshoot, but **reintroduces month-edge
    discontinuities at ~70% of boundaries** (the steps the smoother exists to
    remove) and is a **fidelity tie** (§4). Use PPM only if strict zero-overshoot
    is required and edge discontinuities are acceptable.
@@ -627,6 +636,7 @@ diurn_year=2020 MICASA_MONTH_START=1 MICASA_MONTH_END=12 MICASA_VERSION=v1 \
   [JRSS-B 33(1):1–70](https://academic.oup.com/jrsssb/article/33/1/1/7027042).
 - Colella & Woodward (1984), *The Piecewise Parabolic Method*, JCP 54(1):174–201, doi:10.1016/0021-9991(84)90143-8.
 - Denning, Fung & Randall (1995), *Nature* 376:240–243, doi:10.1038/376240a0.
+- Fritsch & Butland (1984), *A Method for Constructing Local Monotone Piecewise Cubic Interpolants*, SIAM J. Sci. Stat. Comput. 5(2):300–304, doi:10.1137/0905021.
 - Fritsch & Carlson (1980), *Monotone Piecewise Cubic Interpolation*, SIAM JNA 17(2):238–246, doi:10.1137/0717021.
 - Gourdji et al. (2010), *ACP* 10:6151–6167, doi:10.5194/acp-10-6151-2010.
 - Harten (1983), *High resolution schemes...*, JCP 49(3):357–393, doi:10.1016/0021-9991(83)90136-5.

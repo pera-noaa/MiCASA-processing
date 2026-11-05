@@ -197,7 +197,7 @@ run_year.sh
   primary / FastTrack search order. Unit-tested by
   `tests/test_era5_meteo.r`.
 - **`lib/pchip_fit.r`** — the PCHIP-on-cumulative fitter core
-  (`pchip.fit.cell`, Fritsch-Carlson monotone cubic Hermite) that
+  (`pchip.fit.cell`, monotone cubic Hermite, Fritsch-Butland slopes) that
   `write_pchip.r` runs per grid cell. Unit-tested by
   `tests/test_pchip_fit.r`.
 - **`lib/diurnal.r`** — the diurnalize flux transform (`diurnal.flux`,
@@ -269,12 +269,12 @@ run_year.sh
 ### Stage 4 — PIQS / PCHIP / MSS fit
 
 - **`write_pchip.r`** — *Production default since 2026-05-04.* Per grid
-  cell, fit GPP and rtot with PCHIP-on-cumulative (Fritsch-Carlson
-  monotone-cubic Hermite, R's `splinefun(method="monoH.FC")`), save to
-  `fit.piqs.rda`. Sign-definite at the knots by Fritsch-Carlson
-  construction (not everywhere — the derivative quadratic can dip
-  mid-segment, ≤0.94% of cell-hours). Confirmed reduction in sub-monthly
-  sign flips: GPP cell-hour mean 6.55% → 0.12%, max 14.70% → 0.94%.
+  cell, fit GPP and rtot with PCHIP-on-cumulative (monotone-cubic
+  Hermite, Fritsch-Butland slopes), save to `fit.piqs.rda`. The fit is
+  sign-definite everywhere by construction. With the earlier
+  `splinefun(method="monoH.FC")` slopes it was not (R's single-pass bug;
+  see METHODOLOGY.md); sub-monthly sign flips measured then: GPP
+  cell-hour mean 6.55% → 0.12%, max 14.70% → 0.94% vs PIQS.
   The per-cell fitter core `pchip.fit.cell` lives in `lib/pchip_fit.r`,
   unit-tested by `tests/test_pchip_fit.r`.
   See [`docs/METHODOLOGY.md`](METHODOLOGY.md) and
