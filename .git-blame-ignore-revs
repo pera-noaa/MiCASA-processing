@@ -1,0 +1,3 @@
+# Formatting-only commits; `git config blame.ignoreRevsFile .git-blame-ignore-revs`
+# Apply ruff format (29 Python files; formatting only)
+dc146ead786f4d25e0a7e7ab657d687d743a45be
