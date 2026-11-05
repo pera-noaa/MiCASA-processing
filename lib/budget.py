@@ -12,13 +12,14 @@ are separate channels and are never included here.
 Pure numpy (no netCDF), so it is unit-testable standalone --
 tests/test_budget.py.
 """
+
 import calendar
 
 import numpy as np
 
-R_EARTH = 6371000.0          # m; 4*pi*R^2 = 5.100645e14 m^2
-GC_PER_MOL = 12.011          # gC per mol C
-FILL_ABS = 1e30              # anything larger in magnitude is a sentinel
+R_EARTH = 6371000.0  # m; 4*pi*R^2 = 5.100645e14 m^2
+GC_PER_MOL = 12.011  # gC per mol C
+FILL_ABS = 1e30  # anything larger in magnitude is a sentinel
 
 
 def grid_area(nlat=180, nlon=360):
@@ -28,7 +29,7 @@ def grid_area(nlat=180, nlon=360):
     """
     dlon_rad = np.deg2rad(360.0 / nlon)
     edges = np.deg2rad(np.linspace(-90.0, 90.0, nlat + 1))
-    band = R_EARTH ** 2 * dlon_rad * (np.sin(edges[1:]) - np.sin(edges[:-1]))
+    band = R_EARTH**2 * dlon_rad * (np.sin(edges[1:]) - np.sin(edges[:-1]))
     return np.repeat(band[:, None], nlon, axis=1)
 
 

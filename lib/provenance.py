@@ -12,6 +12,7 @@ the DOI lives in exactly one place.
 Standard library only (no numpy / xarray), so provenance_attrs() is
 unit-tested standalone -- tests/test_provenance.py.
 """
+
 import datetime
 import hashlib
 import os
@@ -44,8 +45,9 @@ def load_conf(work_dir):
 def _git(repo_dir, *args, default="unknown"):
     """First stdout line of `git -C repo_dir <args>`, or `default`."""
     try:
-        out = subprocess.run(["git", "-C", repo_dir, *args],
-                             capture_output=True, text=True, timeout=15)
+        out = subprocess.run(
+            ["git", "-C", repo_dir, *args], capture_output=True, text=True, timeout=15
+        )
     except (OSError, subprocess.SubprocessError):
         return default
     lines = out.stdout.strip().splitlines()
@@ -76,12 +78,10 @@ def file_sha256(path):
 
 def timestamp():
     """ISO-8601 UTC timestamp, e.g. '2026-05-16T05:21:09Z'."""
-    return datetime.datetime.now(datetime.timezone.utc).strftime(
-        "%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def provenance_attrs(step, work_dir, title=None, summary=None,
-                     inputs=None, extra=None):
+def provenance_attrs(step, work_dir, title=None, summary=None, inputs=None, extra=None):
     """Ordered dict of netCDF global attributes for a file written by `step`.
 
     step     producing script, e.g. "compute_clim.py"
@@ -93,13 +93,13 @@ def provenance_attrs(step, work_dir, title=None, summary=None,
     extra    mapping merged last (wins on key collision)
     """
     conf = load_conf(work_dir)
-    doi      = conf.get("MICASA_DOI", "PENDING")
-    landing  = conf.get("MICASA_LANDING_PAGE", "PENDING")
-    pipe     = conf.get("MICASA_PROV_PIPELINE", "MiCASA-processing")
+    doi = conf.get("MICASA_DOI", "PENDING")
+    landing = conf.get("MICASA_LANDING_PAGE", "PENDING")
+    pipe = conf.get("MICASA_PROV_PIPELINE", "MiCASA-processing")
     pipe_url = conf.get("MICASA_PROV_PIPELINE_URL", "")
-    commit   = git_commit(work_dir)
-    version  = git_version(work_dir)
-    has_doi     = bool(doi) and doi != "PENDING"
+    commit = git_commit(work_dir)
+    version = git_version(work_dir)
+    has_doi = bool(doi) and doi != "PENDING"
     has_landing = bool(landing) and landing != "PENDING"
 
     refs = ["%s pipeline: %s" % (pipe, pipe_url)]
@@ -139,7 +139,12 @@ def provenance_attrs(step, work_dir, title=None, summary=None,
 
     # history: one CF audit line; downstream NCO tools append their own.
     a["history"] = "%s: created by %s [%s %s, commit %s]" % (
-        ts, step, pipe, version, commit[:12])
+        ts,
+        step,
+        pipe,
+        version,
+        commit[:12],
+    )
 
     if extra:
         for k, v in extra.items():

@@ -80,8 +80,10 @@ def parse_months(s):
 
 def daily_paths(outdir, ver, yr, mon):
     n = calendar.monthrange(yr, mon)[1]
-    return [f"{outdir}/ERA5/MiCASA_{ver}.nee.{yr}{mon:02d}{d:02d}.nc"
-            for d in range(1, n + 1)]
+    return [
+        f"{outdir}/ERA5/MiCASA_{ver}.nee.{yr}{mon:02d}{d:02d}.nc"
+        for d in range(1, n + 1)
+    ]
 
 
 def exists(p):
@@ -122,7 +124,9 @@ def area_grid(nlat=180, nlon=360):
 def pgc_per_yr(mean_field, area):
     """mol m-2 s-1 -> PgC/yr, over the whole grid."""
     good = np.isfinite(mean_field)
-    return float(np.nansum(mean_field[good] * area[good]) * GC_PER_MOL * SEC_PER_YR * 1e-15)
+    return float(
+        np.nansum(mean_field[good] * area[good]) * GC_PER_MOL * SEC_PER_YR * 1e-15
+    )
 
 
 def main():
@@ -130,11 +134,19 @@ def main():
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--year", type=int, required=True)
     ap.add_argument("--months", default="1-3")
-    ap.add_argument("--against", type=int, required=True,
-                    help="reference year already verified in this tree")
+    ap.add_argument(
+        "--against",
+        type=int,
+        required=True,
+        help="reference year already verified in this tree",
+    )
     ap.add_argument("--version", default="v1")
-    ap.add_argument("--ulp-tol", type=float, default=10.0,
-                    help="MEAN tolerance in float32 ULP at the peak value (default 10)")
+    ap.add_argument(
+        "--ulp-tol",
+        type=float,
+        default=10.0,
+        help="MEAN tolerance in float32 ULP at the peak value (default 10)",
+    )
     a = ap.parse_args()
 
     months = parse_months(a.months)
@@ -142,11 +154,16 @@ def main():
     fails = []
 
     def ok(label, cond, detail=""):
-        print(f"  {label:<52} {'PASS' if cond else 'FAIL'}" + (f"   {detail}" if detail else ""))
+        print(
+            f"  {label:<52} {'PASS' if cond else 'FAIL'}"
+            + (f"   {detail}" if detail else "")
+        )
         if not cond:
             fails.append(label)
 
-    print(f"\nclimatology extension: {a.year} months {a.months}  vs reference year {a.against}")
+    print(
+        f"\nclimatology extension: {a.year} months {a.months}  vs reference year {a.against}"
+    )
     print(f"tree: {a.outdir}")
     print(f"MEAN tolerance: {a.ulp_tol:g} float32 ULP at the peak value\n")
 
@@ -155,8 +172,7 @@ def main():
         worst = float(np.nanmax(d))
         peak = float(np.nanmax(np.abs(ref_mean)))
         ulp = worst / (EPS32 * peak) if peak > 0 else np.inf
-        ok(label, ulp <= a.ulp_tol,
-           f"max|d| = {worst:.3e} = {ulp:.2f} ULP   {tag}")
+        ok(label, ulp <= a.ulp_tol, f"max|d| = {worst:.3e} = {ulp:.2f} ULP   {tag}")
         return ulp
 
     for mon in months:
@@ -166,26 +182,42 @@ def main():
         print(f"--- {a.year}-{mon:02d} ({ndays} days) ---")
 
         missing = [p for p in new_paths if not exists(p)]
-        ok(f"COUNT    {ndays} daily files present", not missing,
-           "" if not missing else f"missing {len(missing)}")
+        ok(
+            f"COUNT    {ndays} daily files present",
+            not missing,
+            "" if not missing else f"missing {len(missing)}",
+        )
         if missing:
             continue
 
         new_mean, new_stack, at = read_month(new_paths)
 
         # -- STAMP: the product attributes a downstream reader will trust ----
-        ok("STAMP    flux_from_climatology=yes",
-           at.get("flux_from_climatology") == "yes", str(at.get("flux_from_climatology")))
-        ok("STAMP    climatology_baseline=2001-2020",
-           at.get("climatology_baseline") == "2001-2020", str(at.get("climatology_baseline")))
-        ok("STAMP    resp driver/tempfun = airtemp/q10",
-           (at.get("respiration_temperature_driver"),
-            at.get("respiration_temperature_function")) == ("airtemp", "q10"),
-           f"{at.get('respiration_temperature_driver')}/{at.get('respiration_temperature_function')}")
+        ok(
+            "STAMP    flux_from_climatology=yes",
+            at.get("flux_from_climatology") == "yes",
+            str(at.get("flux_from_climatology")),
+        )
+        ok(
+            "STAMP    climatology_baseline=2001-2020",
+            at.get("climatology_baseline") == "2001-2020",
+            str(at.get("climatology_baseline")),
+        )
+        ok(
+            "STAMP    resp driver/tempfun = airtemp/q10",
+            (
+                at.get("respiration_temperature_driver"),
+                at.get("respiration_temperature_function"),
+            )
+            == ("airtemp", "q10"),
+            f"{at.get('respiration_temperature_driver')}/{at.get('respiration_temperature_function')}",
+        )
 
         # -- METEO: disclosure, not a pass/fail ------------------------------
-        print(f"  {'METEO    source by day':<52} {at.get('meteo_source_by_day')}"
-              f"   (fallback used: {at.get('meteo_fallback_used')})")
+        print(
+            f"  {'METEO    source by day':<52} {at.get('meteo_source_by_day')}"
+            f"   (fallback used: {at.get('meteo_fallback_used')})"
+        )
 
         if not all(exists(p) for p in ref_paths):
             print(f"  (no {a.against}-{mon:02d} in this tree; skipping MEAN/LIVE)")
@@ -193,8 +225,12 @@ def main():
         ref_mean, ref_stack, _ = read_month(ref_paths)
 
         # -- MEAN: the load-bearing identity ---------------------------------
-        mean_gate(f"MEAN     == {a.against}-{mon:02d} monthly mean, cell by cell",
-                  new_mean, ref_mean, "")
+        mean_gate(
+            f"MEAN     == {a.against}-{mon:02d} monthly mean, cell by cell",
+            new_mean,
+            ref_mean,
+            "",
+        )
 
         # -- LIVE: real meteorology actually differs -------------------------
         land = np.isfinite(new_mean) & (np.abs(new_mean) > 0)
@@ -202,39 +238,57 @@ def main():
             hd = np.abs(new_stack - ref_stack)
             frac = float(np.nanmean(hd[:, land] > 0)) if land.any() else 0.0
             hmax = float(np.nanmax(hd))
-            ok("LIVE     hourly fields differ from the reference year",
-               frac > 0.99 and hmax > 0,
-               f"{100*frac:.2f}% of land cell-hours differ, max|d| = {hmax:.3e}")
+            ok(
+                "LIVE     hourly fields differ from the reference year",
+                frac > 0.99 and hmax > 0,
+                f"{100 * frac:.2f}% of land cell-hours differ, max|d| = {hmax:.3e}",
+            )
         else:
-            ok("LIVE     hourly fields differ from the reference year", False,
-               f"shape {new_stack.shape} vs {ref_stack.shape}")
+            ok(
+                "LIVE     hourly fields differ from the reference year",
+                False,
+                f"shape {new_stack.shape} vs {ref_stack.shape}",
+            )
 
         # -- BUDGET: the same identity, integrated ---------------------------
         gn, gr = pgc_per_yr(new_mean, area), pgc_per_yr(ref_mean, area)
-        print(f"  {'BUDGET   global bio flux':<52} "
-              f"{gn:+.9f} PgC/yr   ({a.against}: {gr:+.9f}, d = {gn-gr:+.2e})")
+        print(
+            f"  {'BUDGET   global bio flux':<52} "
+            f"{gn:+.9f} PgC/yr   ({a.against}: {gr:+.9f}, d = {gn - gr:+.2e})"
+        )
 
     # -- FALSIFY: the MEAN gate must be able to fail -------------------------
     print("\n--- FALSIFY (the MEAN gate must be able to fail) ---")
     m0 = months[0]
-    alt = [m for m in range(1, 13)
-           if m != m0 and all(exists(p) for p in daily_paths(a.outdir, a.version, a.against, m))]
+    alt = [
+        m
+        for m in range(1, 13)
+        if m != m0
+        and all(exists(p) for p in daily_paths(a.outdir, a.version, a.against, m))
+    ]
     if alt:
         m1 = alt[0] if alt[0] != m0 else alt[1]
-        new_mean, _, _ = read_month(daily_paths(a.outdir, a.version, a.year, m0),
-                                    want_stack=False)
-        wrong_mean, _, _ = read_month(daily_paths(a.outdir, a.version, a.against, m1),
-                                      want_stack=False)
+        new_mean, _, _ = read_month(
+            daily_paths(a.outdir, a.version, a.year, m0), want_stack=False
+        )
+        wrong_mean, _, _ = read_month(
+            daily_paths(a.outdir, a.version, a.against, m1), want_stack=False
+        )
         d = np.abs(new_mean - wrong_mean)
         worst = float(np.nanmax(d))
         peak = float(np.nanmax(np.abs(wrong_mean)))
         ulp = worst / (EPS32 * peak)
-        ok(f"FALSIFY  {a.year}-{m0:02d} vs {a.against}-{m1:02d} does NOT match",
-           ulp > a.ulp_tol,
-           f"max|d| = {worst:.3e} = {ulp:.3e} ULP (must exceed {a.ulp_tol:g})")
+        ok(
+            f"FALSIFY  {a.year}-{m0:02d} vs {a.against}-{m1:02d} does NOT match",
+            ulp > a.ulp_tol,
+            f"max|d| = {worst:.3e} = {ulp:.3e} ULP (must exceed {a.ulp_tol:g})",
+        )
     else:
-        ok("FALSIFY  a wrong-month comparison was available", False,
-           "no other complete reference month; gate not exercised")
+        ok(
+            "FALSIFY  a wrong-month comparison was available",
+            False,
+            "no other complete reference month; gate not exercised",
+        )
 
     print(f"\n{'OK' if not fails else 'FAILURES'}: {len(fails)} check(s) failed")
     for f in fails:

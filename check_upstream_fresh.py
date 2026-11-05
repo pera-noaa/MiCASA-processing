@@ -32,6 +32,7 @@ Exit codes:
     1  at least one local file is STALE or MISSING  <-- refresh before building
     2  usage / configuration error
 """
+
 import os
 import re
 import sys
@@ -41,11 +42,12 @@ import urllib.error
 ROW = re.compile(
     r'href="(?P<f>MiCASA_[^"]+\.nc4)".*?'
     r'class="size">(?P<s>[^<]+)</td><td class="date">(?P<d>[^<]+)</td>',
-    re.S)
+    re.S,
+)
 
 PORTAL = os.environ.get(
-    "PORTAL_URL_BASE",
-    "https://portal.nccs.nasa.gov/datashare/gmao/geos_carb/MiCASA")
+    "PORTAL_URL_BASE", "https://portal.nccs.nasa.gov/datashare/gmao/geos_carb/MiCASA"
+)
 RAW = os.environ.get("RAW_SRC_DIR", "portal.nccs.nasa.gov")
 
 
@@ -61,12 +63,14 @@ def listing(url):
             html = r.read().decode("utf8", "ignore")
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            return None          # this stream has not published this period
+            return None  # this stream has not published this period
         raise
     except Exception:
         return "UNREACHABLE"
-    return [(m.group("f"), m.group("s").strip(), m.group("d").strip())
-            for m in ROW.finditer(html)]
+    return [
+        (m.group("f"), m.group("s").strip(), m.group("d").strip())
+        for m in ROW.finditer(html)
+    ]
 
 
 def audit(version, kind, year, month=None):
@@ -104,10 +108,8 @@ def main(argv):
         print(f"bad --version '{version}' (v1|vNRT|both)", file=sys.stderr)
         return 2
 
-    y0 = int(os.environ.get("MICASA_YEAR_START",
-                            os.environ.get("MICASA_YEAR", "2001")))
-    y1 = int(os.environ.get("MICASA_YEAR_END",
-                            os.environ.get("MICASA_YEAR", y0)))
+    y0 = int(os.environ.get("MICASA_YEAR_START", os.environ.get("MICASA_YEAR", "2001")))
+    y1 = int(os.environ.get("MICASA_YEAR_END", os.environ.get("MICASA_YEAR", y0)))
 
     n_stale = n_missing = n_ok = 0
     unreachable = False
@@ -127,27 +129,37 @@ def main(argv):
                 n_stale += len(stale)
                 n_missing += len(missing)
                 for fn, have, want, date in stale:
-                    print(f"STALE   {fn}  local={have} upstream={want} "
-                          f"(republished {date})")
+                    print(
+                        f"STALE   {fn}  local={have} upstream={want} "
+                        f"(republished {date})"
+                    )
                 if missing and not quiet:
                     for fn, date in missing[:5]:
                         print(f"MISSING {fn}  (published {date})")
                     if len(missing) > 5:
-                        print(f"MISSING ... and {len(missing) - 5} more in "
-                              f"{v}/{kind}/{year}{'/' + month if month else ''}")
+                        print(
+                            f"MISSING ... and {len(missing) - 5} more in "
+                            f"{v}/{kind}/{year}{'/' + month if month else ''}"
+                        )
 
     if unreachable:
-        print("WARN: portal unreachable (no outbound HTTPS?) -- freshness "
-              "NOT verified. Run this on a login/DTN node.")
+        print(
+            "WARN: portal unreachable (no outbound HTTPS?) -- freshness "
+            "NOT verified. Run this on a login/DTN node."
+        )
         return 0
 
-    print(f"\nupstream freshness: {n_ok} match, {n_stale} STALE, "
-          f"{n_missing} missing  [{','.join(versions)} {y0}..{y1}]")
+    print(
+        f"\nupstream freshness: {n_ok} match, {n_stale} STALE, "
+        f"{n_missing} missing  [{','.join(versions)} {y0}..{y1}]"
+    )
     if n_stale or n_missing:
-        print("\n*** The local raw mirror does not match upstream. Ingesting it "
-              "will\n*** reproduce a superseded vintage. Refresh first:\n"
-              "***     MICASA_REFRESH=1 ./download.sh      # re-fetches "
-              "republished files\n*** then re-ingest the affected years.")
+        print(
+            "\n*** The local raw mirror does not match upstream. Ingesting it "
+            "will\n*** reproduce a superseded vintage. Refresh first:\n"
+            "***     MICASA_REFRESH=1 ./download.sh      # re-fetches "
+            "republished files\n*** then re-ingest the affected years."
+        )
         return 1
     return 0
 

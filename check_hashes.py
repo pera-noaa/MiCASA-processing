@@ -39,8 +39,8 @@ from os.path import join
 
 def year_range_from_env() -> list[int]:
     y_start = os.environ.get("MICASA_YEAR_START")
-    y_end   = os.environ.get("MICASA_YEAR_END")
-    y_one   = os.environ.get("MICASA_YEAR")
+    y_end = os.environ.get("MICASA_YEAR_END")
+    y_one = os.environ.get("MICASA_YEAR")
     if y_start and y_end:
         return list(range(int(y_start), int(y_end) + 1))
     if y_one:
@@ -122,11 +122,16 @@ def main() -> int:
             total_no_record += nr
             total_mismatch += m
             all_mismatches.extend(mm)
-            tag = " ".join(filter(None, [
-                f"verified={v}",
-                f"no_record={nr}" if nr else "",
-                f"MISMATCH={m}" if m else "",
-            ]))
+            tag = " ".join(
+                filter(
+                    None,
+                    [
+                        f"verified={v}",
+                        f"no_record={nr}" if nr else "",
+                        f"MISMATCH={m}" if m else "",
+                    ],
+                )
+            )
             print(f"  daily {short}: {tag}")
 
     # Monthlies: <portal>/monthly/YYYY/
@@ -139,18 +144,25 @@ def main() -> int:
         total_no_record += nr
         total_mismatch += m
         all_mismatches.extend(mm)
-        tag = " ".join(filter(None, [
-            f"verified={v}",
-            f"no_record={nr}" if nr else "",
-            f"MISMATCH={m}" if m else "",
-        ]))
+        tag = " ".join(
+            filter(
+                None,
+                [
+                    f"verified={v}",
+                    f"no_record={nr}" if nr else "",
+                    f"MISMATCH={m}" if m else "",
+                ],
+            )
+        )
         if v + nr + m > 0:
             print(f"  monthly {y}: {tag}")
 
     print()
-    print(f"SUMMARY: {total_verified} verified, "
-          f"{total_no_record} files lacking a manifest entry, "
-          f"{total_mismatch} MISMATCH")
+    print(
+        f"SUMMARY: {total_verified} verified, "
+        f"{total_no_record} files lacking a manifest entry, "
+        f"{total_mismatch} MISMATCH"
+    )
     if all_mismatches:
         print("\nMismatch detail:")
         for line in all_mismatches[:20]:

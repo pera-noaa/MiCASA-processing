@@ -15,13 +15,14 @@ a precise carbon budget. The unit conversion is `flux_to_tgc_per_year`,
 a pure (numpy-only) function unit-tested by tests/test_check_bounds.py;
 `xarray` is imported lazily inside main() so the test needs only numpy.
 """
+
 import os
 import sys
 
 import numpy as np
 
-EARTH_RADIUS    = 6378137.0                  # m
-EARTH_AREA      = 4.0 * np.pi * EARTH_RADIUS ** 2
+EARTH_RADIUS = 6378137.0  # m
+EARTH_AREA = 4.0 * np.pi * EARTH_RADIUS**2
 SECONDS_IN_YEAR = 3600.0 * 24.0 * 365.25
 
 
@@ -39,15 +40,16 @@ def flux_to_tgc_per_year(mean_flux):
 def main():
     import xarray as xr
 
-    work        = os.environ.get("WORK_DIR", os.getcwd())
+    work = os.environ.get("WORK_DIR", os.getcwd())
     monthly_dir = os.path.join(work, os.environ.get("MONTHLY_1X1_DIR", "monthly_1x1"))
-    version     = os.environ.get("MICASA_VERSION", "v1")
-    src         = os.path.join(monthly_dir,
-                               f"MiCASA_{version}_flux_x360_y180_monthly.nc")
+    version = os.environ.get("MICASA_VERSION", "v1")
+    src = os.path.join(monthly_dir, f"MiCASA_{version}_flux_x360_y180_monthly.nc")
 
     if not os.path.exists(src):
-        sys.exit(f"check_bounds: concatenated monthly file not found: {src}\n"
-                 f"             run cat_monthly.sh's ncrcat step first.")
+        sys.exit(
+            f"check_bounds: concatenated monthly file not found: {src}\n"
+            f"             run cat_monthly.sh's ncrcat step first."
+        )
 
     ds = xr.open_dataset(src)
     print(f"check_bounds: {os.path.basename(src)} -- crude global-mean fluxes")

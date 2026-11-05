@@ -4,6 +4,7 @@
 Run:  python3 tests/test_compute_clim.py
 Exits non-zero on any failure.
 """
+
 import os
 import sys
 
@@ -44,8 +45,9 @@ check("absent months (Mar..Dec) are NaN", np.all(np.isnan(clim2[2:, 0, 0])))
 
 # --- 3. NaN handling -------------------------------------------------------
 # One Jan cell is NaN; nanmean must skip it. An all-NaN cell -> NaN.
-v = np.array([[[1.0, np.nan]],
-              [[3.0, np.nan]]])          # 2 Januaries, cells [ok] and [all-NaN]
+v = np.array(
+    [[[1.0, np.nan]], [[3.0, np.nan]]]
+)  # 2 Januaries, cells [ok] and [all-NaN]
 clim3 = modulo_month_mean(v, np.array([1, 1]))
 check("NaN-skipping cell = mean(1,3) = 2", clim3[0, 0, 0] == 2.0)
 check("all-NaN cell -> NaN", np.isnan(clim3[0, 0, 1]))

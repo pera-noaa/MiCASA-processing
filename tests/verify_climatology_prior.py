@@ -25,6 +25,7 @@ Sections
 ones FAIL, so the battery has demonstrated it can fail before any verdict from
 it is believed.
 """
+
 import argparse
 import calendar
 import os
@@ -34,10 +35,18 @@ import tempfile
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "lib"))
-from budget import (grid_area, clean, pgc, nee_from_npp_rh, mol_to_gc,
-                    seconds_in_month, days_in_year)
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
+)
+from budget import (
+    grid_area,
+    clean,
+    pgc,
+    nee_from_npp_rh,
+    mol_to_gc,
+    seconds_in_month,
+    days_in_year,
+)
 
 try:
     import netCDF4
@@ -50,17 +59,33 @@ _RESULTS = []
 # Attributes whose whole purpose is to differ between the climatology prior and
 # the ordinary product. Anything else differing is a finding.
 EXPECTED_ATTR_DIFF = {
-    "title", "summary", "history", "date_created", "processing_host",
-    "input_monthly_flux", "input_monthly_flux_sha256",
-    "input_pchip_fit", "input_pchip_fit_sha256",
-    "input_npp_climatology", "input_rh_climatology",
-    "input_monthly_flux_series", "input_monthly_flux_series_sha256",
-    "flux_from_climatology", "prior_variant", "climatology_baseline",
-    "climatology_baseline_requested", "climatology_method",
-    "climatology_years_per_month", "climatology_span",
-    "scope_note", "provenance_note",
-    "meteo_source_by_day", "processing_pipeline_version",
-    "processing_pipeline_commit", "processing_step", "source",
+    "title",
+    "summary",
+    "history",
+    "date_created",
+    "processing_host",
+    "input_monthly_flux",
+    "input_monthly_flux_sha256",
+    "input_pchip_fit",
+    "input_pchip_fit_sha256",
+    "input_npp_climatology",
+    "input_rh_climatology",
+    "input_monthly_flux_series",
+    "input_monthly_flux_series_sha256",
+    "flux_from_climatology",
+    "prior_variant",
+    "climatology_baseline",
+    "climatology_baseline_requested",
+    "climatology_method",
+    "climatology_years_per_month",
+    "climatology_span",
+    "scope_note",
+    "provenance_note",
+    "meteo_source_by_day",
+    "processing_pipeline_version",
+    "processing_pipeline_commit",
+    "processing_step",
+    "source",
     # Tool-version stamp written by ncks during the day-split.
     "NCO",
     # Documentation attributes added to the pipeline after the reference
@@ -68,24 +93,35 @@ EXPECTED_ATTR_DIFF = {
     # older reference is a pipeline-version difference, not a data difference;
     # both products follow the same convention (NEE = Rh - NPP, ATMC not
     # subtracted).
-    "nee_atmc_convention", "atmc_convention",
+    "nee_atmc_convention",
+    "atmc_convention",
 }
 STRUCTURAL_VAR_ATTRS = ("units", "_FillValue", "long_name")
 
 # Attributes the delivered files MUST carry, so a downstream reader can tell
 # what this product is from the file alone.
-REQUIRED_CLIM_ATTRS = ("flux_from_climatology", "prior_variant",
-                       "climatology_baseline", "climatology_method",
-                       "scope_note")
+REQUIRED_CLIM_ATTRS = (
+    "flux_from_climatology",
+    "prior_variant",
+    "climatology_baseline",
+    "climatology_method",
+    "scope_note",
+)
 
 
 def record(check_id, name, status, detail=""):
-    color = {PASS: "\x1b[32m", FAIL: "\x1b[31m",
-             WARN: "\x1b[33m", INFO: "\x1b[34m"}.get(status, "")
+    color = {
+        PASS: "\x1b[32m",
+        FAIL: "\x1b[31m",
+        WARN: "\x1b[33m",
+        INFO: "\x1b[34m",
+    }.get(status, "")
     reset = "\x1b[0m" if color else ""
     _RESULTS.append((check_id, name, status, detail))
-    print(f"  {color}{status:4s}{reset}  {check_id:<7s} {name}"
-          f"{('  -- ' + detail) if detail else ''}")
+    print(
+        f"  {color}{status:4s}{reset}  {check_id:<7s} {name}"
+        f"{('  -- ' + detail) if detail else ''}"
+    )
 
 
 def section(title):
@@ -94,9 +130,9 @@ def section(title):
 
 # ------------------------------------------------------------------ helpers
 
+
 def series_path(outdir, version, y=None, m=None):
-    p = os.path.join(outdir, "monthly_1x1",
-                     f"MiCASA_{version}_flux_x360_y180_monthly")
+    p = os.path.join(outdir, "monthly_1x1", f"MiCASA_{version}_flux_x360_y180_monthly")
     return f"{p}_{y}{m:02d}.nc" if y else f"{p}.nc"
 
 
@@ -116,9 +152,12 @@ def read_bio(path, idx=0):
 
 def describe(path):
     ds = netCDF4.Dataset(path)
-    d = {"dims": {k: (len(v), v.isunlimited()) for k, v in ds.dimensions.items()},
-         "vars": {}, "gattrs": {k: ds.getncattr(k) for k in ds.ncattrs()},
-         "coords": {}}
+    d = {
+        "dims": {k: (len(v), v.isunlimited()) for k, v in ds.dimensions.items()},
+        "vars": {},
+        "gattrs": {k: ds.getncattr(k) for k in ds.ncattrs()},
+        "coords": {},
+    }
     for name, v in ds.variables.items():
         filt = v.filters() or {}
         try:
@@ -126,7 +165,8 @@ def describe(path):
         except Exception:
             chunk = None
         d["vars"][name] = {
-            "dtype": str(v.dtype), "dims": tuple(v.dimensions),
+            "dtype": str(v.dtype),
+            "dims": tuple(v.dimensions),
             "shape": tuple(v.shape),
             "attrs": {a: v.getncattr(a) for a in v.ncattrs()},
             "deflate": filt.get("complevel", 0),
@@ -157,10 +197,14 @@ def structural_diff(new, ref, compare_time=True):
             if (av is None) != (bv is None):
                 out.append(f"{name}.{at} presence differs")
             elif av is not None:
-                same = (bool(np.isclose(av, bv))
-                        if isinstance(av, (float, np.floating)) else av == bv)
+                same = (
+                    bool(np.isclose(av, bv))
+                    if isinstance(av, (float, np.floating))
+                    else av == bv
+                )
                 if not same:
                     out.append(f"{name}.{at}: {av!r} vs {bv!r}")
+
     # Shape-safe: a truncated axis must be REPORTED, not raise. A gate that
     # crashes on malformed input reads as a broken tool and gets rerun without
     # it, which is worse than no gate at all.
@@ -183,8 +227,10 @@ def structural_diff(new, ref, compare_time=True):
         if k in EXPECTED_ATTR_DIFF:
             continue
         if new["gattrs"].get(k) != ref["gattrs"].get(k):
-            out.append(f"global attr {k!r}: "
-                       f"{new['gattrs'].get(k)!r} vs {ref['gattrs'].get(k)!r}")
+            out.append(
+                f"global attr {k!r}: "
+                f"{new['gattrs'].get(k)!r} vs {ref['gattrs'].get(k)!r}"
+            )
     return out
 
 
@@ -200,6 +246,7 @@ def day_mean_nee_gc(path):
 
 # ------------------------------------------------------------------ sections
 
+
 def sec1_series(args):
     section("1. Climatological monthly series")
     cat = series_path(args.outdir, args.version)
@@ -213,22 +260,33 @@ def sec1_series(args):
     mons = np.array([d.month for d in dates])
     gattrs = {k: ds.getncattr(k) for k in ds.ncattrs()}
     ds.close()
-    record("1.1", "series concatenation present", PASS,
-           f"{len(yrs)} months, {yrs[0]}-{mons[0]:02d}..{yrs[-1]}-{mons[-1]:02d}")
+    record(
+        "1.1",
+        "series concatenation present",
+        PASS,
+        f"{len(yrs)} months, {yrs[0]}-{mons[0]:02d}..{yrs[-1]}-{mons[-1]:02d}",
+    )
 
     # The series must cover every delivered year plus a pad month either side,
     # or the fit's edge slopes come from nothing.
     need = set(range(args.y0, args.y1 + 1))
     have = set(yrs.tolist())
-    record("1.2", "series covers every delivered year",
-           PASS if need <= have else FAIL,
-           f"delivered {args.y0}-{args.y1}; series {min(have)}-{max(have)}")
+    record(
+        "1.2",
+        "series covers every delivered year",
+        PASS if need <= have else FAIL,
+        f"delivered {args.y0}-{args.y1}; series {min(have)}-{max(have)}",
+    )
 
     padded = (min(have) < args.y0) and (max(have) > args.y1)
-    record("1.3", "series padded either side of the delivery window",
-           PASS if padded else WARN,
-           "edge months have climatological neighbours" if padded
-           else "unpadded: first/last delivered month inherits an edge slope")
+    record(
+        "1.3",
+        "series padded either side of the delivery window",
+        PASS if padded else WARN,
+        "edge months have climatological neighbours"
+        if padded
+        else "unpadded: first/last delivered month inherits an edge slope",
+    )
 
     # Genuinely climatological: same calendar month identical across years.
     worst, worst_m = 0.0, None
@@ -241,21 +299,31 @@ def sec1_series(args):
             d = float(np.abs(read_bio(cat, i) - ref).max())
             if d > worst:
                 worst, worst_m = d, m
-    record("1.4", "series is genuinely climatological",
-           PASS if worst == 0.0 else FAIL,
-           f"max|same-calendar-month difference| = {worst:.3e} gC m-2 s-1"
-           + (f" (month {worst_m})" if worst_m else ""))
+    record(
+        "1.4",
+        "series is genuinely climatological",
+        PASS if worst == 0.0 else FAIL,
+        f"max|same-calendar-month difference| = {worst:.3e} gC m-2 s-1"
+        + (f" (month {worst_m})" if worst_m else ""),
+    )
 
     base_actual = gattrs.get("climatology_baseline", "?")
     base_req = gattrs.get("climatology_baseline_requested", base_actual)
     counts = gattrs.get("climatology_years_per_month", "")
     even = len(set(counts.split(","))) == 1 if counts else False
-    record("1.5", "baseline window recorded and even",
-           PASS if even else WARN,
-           f"actual {base_actual}, requested {base_req}, years/month {counts}")
+    record(
+        "1.5",
+        "baseline window recorded and even",
+        PASS if even else WARN,
+        f"actual {base_actual}, requested {base_req}, years/month {counts}",
+    )
     if base_actual != base_req:
-        record("1.6", "requested baseline was available", WARN,
-               f"requested {base_req} but the record only supports {base_actual}")
+        record(
+            "1.6",
+            "requested baseline was available",
+            WARN,
+            f"requested {base_req} but the record only supports {base_actual}",
+        )
     else:
         record("1.6", "requested baseline was available", PASS, base_actual)
 
@@ -269,10 +337,11 @@ def sec1_series(args):
     pm = series_path(args.outdir, args.version, args.y0, 7)
     if os.path.exists(pm):
         ds = netCDF4.Dataset(pm)
-        labels = {n: (v.getncattr("climatology")
-                      if "climatology" in v.ncattrs() else None)
-                  for n, v in ds.variables.items()
-                  if v.ndim == 3}
+        labels = {
+            n: (v.getncattr("climatology") if "climatology" in v.ncattrs() else None)
+            for n, v in ds.variables.items()
+            if v.ndim == 3
+        }
         ds.close()
         clim_vars = [n for n, l in labels.items() if l == "yes"]
         imp_vars = [n for n, l in labels.items() if l == "no"]
@@ -297,8 +366,12 @@ def sec1_series(args):
             return worst
 
         if not labels or all(l is None for l in labels.values()):
-            record("1.7", "variables labelled climatological / imposed", WARN,
-                   "no per-variable `climatology` attribute to check")
+            record(
+                "1.7",
+                "variables labelled climatological / imposed",
+                WARN,
+                "no per-variable `climatology` attribute to check",
+            )
         else:
             bad = []
             for n in clim_vars:
@@ -307,11 +380,17 @@ def sec1_series(args):
             for n in imp_vars:
                 if july_spread(n) == 0.0:
                     bad.append(f"{n} labelled imposed but is IDENTICAL every year")
-            record("1.7", "per-variable climatology labels are truthful",
-                   PASS if not bad else FAIL,
-                   (f"climatological {sorted(clim_vars)} identical across years; "
-                    f"imposed {sorted(imp_vars)} year-specific")
-                   if not bad else "; ".join(bad))
+            record(
+                "1.7",
+                "per-variable climatology labels are truthful",
+                PASS if not bad else FAIL,
+                (
+                    f"climatological {sorted(clim_vars)} identical across years; "
+                    f"imposed {sorted(imp_vars)} year-specific"
+                )
+                if not bad
+                else "; ".join(bad),
+            )
     return gattrs
 
 
@@ -321,22 +400,34 @@ def sec2_fit(args):
     if not os.path.exists(fit):
         record("2.0", "fit present", FAIL, f"missing {fit}")
         return
-    helper = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                          "verify_climatology_fit.r")
+    helper = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "verify_climatology_fit.r"
+    )
     if not os.path.exists(helper):
         record("2.0", "fit helper present", FAIL, f"missing {helper}")
         return
     try:
-        r = subprocess.run(["Rscript", helper, fit,
-                            series_path(args.outdir, args.version),
-                            str(args.y0), str(args.y1)],
-                           capture_output=True, text=True, timeout=3600)
+        r = subprocess.run(
+            [
+                "Rscript",
+                helper,
+                fit,
+                series_path(args.outdir, args.version),
+                str(args.y0),
+                str(args.y1),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=3600,
+        )
     except (OSError, subprocess.SubprocessError) as e:
         record("2.0", "fit checks ran", FAIL, f"{e}")
         return
-    ids = {"fit.window": ("2.1", "every delivered month has its own coefficients"),
-           "fit.mean_preserving": ("2.2", "fit is mean-preserving"),
-           "fit.flat": ("2.3", "fit carries no interannual structure")}
+    ids = {
+        "fit.window": ("2.1", "every delivered month has its own coefficients"),
+        "fit.mean_preserving": ("2.2", "fit is mean-preserving"),
+        "fit.flat": ("2.3", "fit carries no interannual structure"),
+    }
     seen = set()
     for line in r.stdout.splitlines():
         if line.startswith("CHECK|"):
@@ -348,8 +439,12 @@ def sec2_fit(args):
             print(f"  {INFO}  {line[5:]}")
     missing = set(ids) - seen
     if missing:
-        record("2.9", "all fit checks reported", FAIL,
-               f"missing {sorted(missing)}; stderr: {r.stderr[-300:]}")
+        record(
+            "2.9",
+            "all fit checks reported",
+            FAIL,
+            f"missing {sorted(missing)}; stderr: {r.stderr[-300:]}",
+        )
 
 
 def sec3_completeness(args):
@@ -371,23 +466,38 @@ def sec3_completeness(args):
                     zero_byte.append(p)
         total_expected += exp
         total_found += found
-        record(f"3.{y - args.y0 + 1}", f"daily NEE files for {y}",
-               PASS if found == exp else FAIL, f"{found}/{exp}")
-    record("3.a", "total daily file count",
-           PASS if total_found == total_expected else FAIL,
-           f"{total_found}/{total_expected} files "
-           f"({args.y0}-01-01 .. {args.y1}-12-31)")
-    record("3.b", "no zero-byte files", PASS if not zero_byte else FAIL,
-           f"{len(zero_byte)} zero-byte" if zero_byte else "none")
+        record(
+            f"3.{y - args.y0 + 1}",
+            f"daily NEE files for {y}",
+            PASS if found == exp else FAIL,
+            f"{found}/{exp}",
+        )
+    record(
+        "3.a",
+        "total daily file count",
+        PASS if total_found == total_expected else FAIL,
+        f"{total_found}/{total_expected} files ({args.y0}-01-01 .. {args.y1}-12-31)",
+    )
+    record(
+        "3.b",
+        "no zero-byte files",
+        PASS if not zero_byte else FAIL,
+        f"{len(zero_byte)} zero-byte" if zero_byte else "none",
+    )
     if missing_days:
-        record("3.c", "no missing days", FAIL,
-               f"{len(missing_days)} missing, first: {missing_days[:5]}")
+        record(
+            "3.c",
+            "no missing days",
+            FAIL,
+            f"{len(missing_days)} missing, first: {missing_days[:5]}",
+        )
     else:
         record("3.c", "no missing days", PASS, "every calendar day present")
 
     # Slot count + time convention, sampled across the record (opening 1826
     # files is wasteful; a stratified sample catches a systematic fault).
     import datetime as dt
+
     sample = []
     for y in range(args.y0, args.y1 + 1):
         for m in (1, 2, 6, 7, 12):
@@ -406,16 +516,27 @@ def sec3_completeness(args):
             continue
         base = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
         day0 = dt.datetime(y, m, d, tzinfo=dt.timezone.utc)
-        want = np.array([((day0 - base).total_seconds() + h * 3600 + 1800) / 86400.0
-                         for h in range(24)])
+        want = np.array(
+            [
+                ((day0 - base).total_seconds() + h * 3600 + 1800) / 86400.0
+                for h in range(24)
+            ]
+        )
         worst_t = max(worst_t, float(np.abs(t - want).max()))
-    record("3.d", "24 hourly slots per file",
-           PASS if not bad_slots else FAIL,
-           f"{len(sample)} files sampled" if not bad_slots
-           else f"{len(bad_slots)} bad: {bad_slots[:3]}")
-    record("3.e", "time axis is 00:30..23:30 UTC of the nominal date",
-           PASS if worst_t < 1e-9 else FAIL,
-           f"max deviation {worst_t:.3e} days over {len(sample)} files")
+    record(
+        "3.d",
+        "24 hourly slots per file",
+        PASS if not bad_slots else FAIL,
+        f"{len(sample)} files sampled"
+        if not bad_slots
+        else f"{len(bad_slots)} bad: {bad_slots[:3]}",
+    )
+    record(
+        "3.e",
+        "time axis is 00:30..23:30 UTC of the nominal date",
+        PASS if worst_t < 1e-9 else FAIL,
+        f"max deviation {worst_t:.3e} days over {len(sample)} files",
+    )
     # Leap day must exist and must not be a copy of Feb 28.
     for y in range(args.y0, args.y1 + 1):
         if calendar.isleap(y):
@@ -427,17 +548,24 @@ def sec3_completeness(args):
                 b, _ = day_mean_nee_gc(daily_path(era5, args.version, y, 2, 28))
                 differs = float(np.abs(a - b).max()) > 0
                 ok = differs
-                detail = (f"present and distinct from Feb 28 "
-                          f"(max|d| = {float(np.abs(a - b).max()):.3e} gC m-2 s-1)"
-                          if differs else "present but IDENTICAL to Feb 28")
+                detail = (
+                    f"present and distinct from Feb 28 "
+                    f"(max|d| = {float(np.abs(a - b).max()):.3e} gC m-2 s-1)"
+                    if differs
+                    else "present but IDENTICAL to Feb 28"
+                )
             record("3.f", f"leap day {y}-02-29", PASS if ok else FAIL, detail)
 
 
 def sec4_parity(args):
     section("4. Format parity with the reference product")
     if not args.reference:
-        record("4.0", "reference product supplied", WARN,
-               "no --reference; parity not checked")
+        record(
+            "4.0",
+            "reference product supplied",
+            WARN,
+            "no --reference; parity not checked",
+        )
         return
     era5 = os.path.join(args.outdir, "ERA5")
     # A date that exists in both, mid-record.
@@ -449,28 +577,43 @@ def sec4_parity(args):
             probe = (cand, ref, f"{y}0715")
             break
     if probe is None:
-        record("4.0", "counterpart file in the reference tree", FAIL,
-               "no shared date found")
+        record(
+            "4.0",
+            "counterpart file in the reference tree",
+            FAIL,
+            "no shared date found",
+        )
         return
     new_p, ref_p, tag = probe
     record("4.0", "counterpart file found", INFO, tag)
     diffs = structural_diff(describe(new_p), describe(ref_p))
-    record("4.1", "structurally interchangeable with the reference",
-           PASS if not diffs else FAIL,
-           "dims, variables, dtypes, units, fill, chunking, compression, "
-           "coordinates and time all identical" if not diffs
-           else f"{len(diffs)} differences: {diffs[:4]}")
+    record(
+        "4.1",
+        "structurally interchangeable with the reference",
+        PASS if not diffs else FAIL,
+        "dims, variables, dtypes, units, fill, chunking, compression, "
+        "coordinates and time all identical"
+        if not diffs
+        else f"{len(diffs)} differences: {diffs[:4]}",
+    )
 
     ng = describe(new_p)["gattrs"]
     missing = [a for a in REQUIRED_CLIM_ATTRS if a not in ng]
-    record("4.2", "delivered files are self-describing as a climatology",
-           PASS if not missing else FAIL,
-           f"carries {', '.join(REQUIRED_CLIM_ATTRS)}" if not missing
-           else f"missing {missing}")
+    record(
+        "4.2",
+        "delivered files are self-describing as a climatology",
+        PASS if not missing else FAIL,
+        f"carries {', '.join(REQUIRED_CLIM_ATTRS)}"
+        if not missing
+        else f"missing {missing}",
+    )
     if "flux_from_climatology" in ng:
-        record("4.3", "flux_from_climatology says yes",
-               PASS if ng["flux_from_climatology"] == "yes" else FAIL,
-               f"{ng['flux_from_climatology']!r}")
+        record(
+            "4.3",
+            "flux_from_climatology says yes",
+            PASS if ng["flux_from_climatology"] == "yes" else FAIL,
+            f"{ng['flux_from_climatology']!r}",
+        )
 
 
 def walk_tree(dirpath, version, y0, y1, area):
@@ -540,39 +683,55 @@ def sec5_science(args):
     # unmodified product already does? -- so when a reference is supplied the
     # same measurement is made on it and the ratio is the verdict.
     worst, tag, nmon = roundtrip_worst(
-        new_monthly, lambda y, m: series_path(args.outdir, args.version, y, m))
-    record("5.1", "round-trip: monthly means reproduce the climatology",
-           PASS if worst < args.roundtrip_tol else FAIL,
-           f"worst relative deviation {worst:.3e} ({tag}) over {nmon} months, "
-           f"ceiling {args.roundtrip_tol:.0e}")
+        new_monthly, lambda y, m: series_path(args.outdir, args.version, y, m)
+    )
+    record(
+        "5.1",
+        "round-trip: monthly means reproduce the climatology",
+        PASS if worst < args.roundtrip_tol else FAIL,
+        f"worst relative deviation {worst:.3e} ({tag}) over {nmon} months, "
+        f"ceiling {args.roundtrip_tol:.0e}",
+    )
 
     ref_monthly = ref_rows = None
     if args.reference:
-        ref_monthly, ref_rows = walk_tree(args.reference, args.version,
-                                          args.y0, args.y1, area)
+        ref_monthly, ref_rows = walk_tree(
+            args.reference, args.version, args.y0, args.y1, area
+        )
         ref_mon_dir = args.reference_monthly or os.path.join(
-            os.path.dirname(os.path.normpath(args.reference)), "monthly_1x1")
+            os.path.dirname(os.path.normpath(args.reference)), "monthly_1x1"
+        )
 
         def ref_src(y, m):
             return os.path.join(
                 ref_mon_dir,
-                f"MiCASA_{args.version}_flux_x360_y180_monthly_{y}{m:02d}.nc")
+                f"MiCASA_{args.version}_flux_x360_y180_monthly_{y}{m:02d}.nc",
+            )
 
         rworst, rtag, rn = roundtrip_worst(ref_monthly, ref_src)
         if rn:
             ratio = worst / rworst if rworst else float("inf")
-            record("5.1b", "round-trip residual is inherited, not introduced",
-                   PASS if ratio <= 2.0 else FAIL,
-                   f"climatology {worst:.3e} vs unmodified product {rworst:.3e} "
-                   f"over {rn} months -> {ratio:.2f}x (the residual is the "
-                   f"diurnalization's own discretization)")
+            record(
+                "5.1b",
+                "round-trip residual is inherited, not introduced",
+                PASS if ratio <= 2.0 else FAIL,
+                f"climatology {worst:.3e} vs unmodified product {rworst:.3e} "
+                f"over {rn} months -> {ratio:.2f}x (the residual is the "
+                f"diurnalization's own discretization)",
+            )
         else:
-            record("5.1b", "round-trip control on the reference product", WARN,
-                   f"no reference monthly files under {ref_mon_dir}")
+            record(
+                "5.1b",
+                "round-trip control on the reference product",
+                WARN,
+                f"no reference monthly files under {ref_mon_dir}",
+            )
 
     # --- 5.2 trend removal, measured with the same instrument on both arms.
-    print("\n  Global annual land NET BIO flux (NEE = Rh - NPP), PgC/yr, "
-          "positive = source to atmosphere")
+    print(
+        "\n  Global annual land NET BIO flux (NEE = Rh - NPP), PgC/yr, "
+        "positive = source to atmosphere"
+    )
     hdr = f"  {'year':>6} {'climatology':>13}"
     if ref_rows:
         hdr += f" {'raw MiCASA':>13} {'difference':>12}"
@@ -590,18 +749,24 @@ def sec5_science(args):
     spread = float(vs.max() - vs.min())
     print(f"  {'mean':>6} {vs.mean():>13.4f}")
     print(f"  {'trend':>6} {slope:>13.4f} PgC/yr per yr   (spread {spread:.4f})")
-    record("5.2", "trend removed from the delivered prior",
-           PASS if abs(slope) < args.trend_tol else FAIL,
-           f"least-squares trend {slope:+.4f} PgC/yr per yr, "
-           f"year-to-year spread {spread:.4f} PgC/yr, tol {args.trend_tol}")
+    record(
+        "5.2",
+        "trend removed from the delivered prior",
+        PASS if abs(slope) < args.trend_tol else FAIL,
+        f"least-squares trend {slope:+.4f} PgC/yr per yr, "
+        f"year-to-year spread {spread:.4f} PgC/yr, tol {args.trend_tol}",
+    )
 
     if ref_rows:
         rv = np.array([r[1] for r in ref_rows], dtype=float)
         rslope = float(np.polyfit(ys, rv, 1)[0])
-        record("5.3", "reference product does show the trend (control)",
-               PASS if abs(rslope) > abs(slope) * 10 else WARN,
-               f"raw trend {rslope:+.4f} vs climatology {slope:+.4f} PgC/yr per yr "
-               f"({abs(rslope) / max(abs(slope), 1e-12):.0f}x)")
+        record(
+            "5.3",
+            "reference product does show the trend (control)",
+            PASS if abs(rslope) > abs(slope) * 10 else WARN,
+            f"raw trend {rslope:+.4f} vs climatology {slope:+.4f} PgC/yr per yr "
+            f"({abs(rslope) / max(abs(slope), 1e-12):.0f}x)",
+        )
 
         # --- liveness: the two arms must actually differ.
         probe = None
@@ -613,15 +778,21 @@ def sec5_science(args):
                 break
         if probe:
             a, b, tag = probe
-            da = netCDF4.Dataset(a); db = netCDF4.Dataset(b)
-            x = clean(da.variables["NEE"][:]); yv = clean(db.variables["NEE"][:])
-            da.close(); db.close()
+            da = netCDF4.Dataset(a)
+            db = netCDF4.Dataset(b)
+            x = clean(da.variables["NEE"][:])
+            yv = clean(db.variables["NEE"][:])
+            da.close()
+            db.close()
             d = np.abs(x - yv)
             ndiff = int((d > 0).sum())
-            record("5.4", "treatment reached the product (liveness)",
-                   PASS if ndiff > 0 else FAIL,
-                   f"{ndiff:,}/{d.size:,} cell-hours differ on {tag}, "
-                   f"max|d| = {float(d.max()):.3e} mol m-2 s-1")
+            record(
+                "5.4",
+                "treatment reached the product (liveness)",
+                PASS if ndiff > 0 else FAIL,
+                f"{ndiff:,}/{d.size:,} cell-hours differ on {tag}, "
+                f"max|d| = {float(d.max()):.3e} mol m-2 s-1",
+            )
 
     # --- 5.5 the delivered values must be finite and physically plausible.
     bad = 0
@@ -633,30 +804,55 @@ def sec5_science(args):
         ds = netCDF4.Dataset(p)
         v = ds.variables["NEE"][:]
         ds.close()
-        raw = (v.filled(np.nan) if isinstance(v, np.ma.MaskedArray)
-               else np.asarray(v))
+        raw = v.filled(np.nan) if isinstance(v, np.ma.MaskedArray) else np.asarray(v)
         bad += int((~np.isfinite(raw)).sum() + (np.abs(raw) > 1e30).sum())
         mx = max(mx, float(np.abs(clean(v)).max()))
-    record("5.5", "no non-finite or sentinel values in delivered NEE",
-           PASS if bad == 0 else FAIL, f"{bad} bad cells")
-    record("5.6", "peak |NEE| is physically plausible",
-           PASS if 1e-8 < mx < 1e-3 else WARN,
-           f"max |NEE| = {mx:.3e} mol m-2 s-1")
+    record(
+        "5.5",
+        "no non-finite or sentinel values in delivered NEE",
+        PASS if bad == 0 else FAIL,
+        f"{bad} bad cells",
+    )
+    record(
+        "5.6",
+        "peak |NEE| is physically plausible",
+        PASS if 1e-8 < mx < 1e-3 else WARN,
+        f"max |NEE| = {mx:.3e} mol m-2 s-1",
+    )
 
 
 # ------------------------------------------------------------------ selftest
 
-def _mkdaily(path, *, units="mol m-2 s-1", fill=-1e34, dtype="f4",
-             nt=24, deflate=4, values=None, extra_var=False, lat_off=0.0,
-             nlat=18, nlon=36, gattrs=None):
+
+def _mkdaily(
+    path,
+    *,
+    units="mol m-2 s-1",
+    fill=-1e34,
+    dtype="f4",
+    nt=24,
+    deflate=4,
+    values=None,
+    extra_var=False,
+    lat_off=0.0,
+    nlat=18,
+    nlon=36,
+    gattrs=None,
+):
     ds = netCDF4.Dataset(path, "w", format="NETCDF4_CLASSIC")
     ds.createDimension("time", None)
     ds.createDimension("latitude", nlat)
     ds.createDimension("longitude", nlon)
-    v = ds.createVariable("NEE", dtype, ("time", "latitude", "longitude"),
-                          fill_value=np.dtype(dtype).type(fill),
-                          zlib=deflate > 0, complevel=max(deflate, 1),
-                          shuffle=True, chunksizes=(1, nlat, nlon))
+    v = ds.createVariable(
+        "NEE",
+        dtype,
+        ("time", "latitude", "longitude"),
+        fill_value=np.dtype(dtype).type(fill),
+        zlib=deflate > 0,
+        complevel=max(deflate, 1),
+        shuffle=True,
+        chunksizes=(1, nlat, nlon),
+    )
     v.units = units
     v.long_name = "NEE=GPP+RESP, positive is source to atm, as is each component"
     v[:] = np.zeros((nt, nlat, nlon)) if values is None else values
@@ -686,8 +882,10 @@ def selftest():
     def check(name, cond, detail=""):
         nonlocal ok
         ok = ok and bool(cond)
-        print(f"  {'PASS' if cond else 'FAIL'}  {name}"
-              f"{('  -- ' + detail) if detail else ''}")
+        print(
+            f"  {'PASS' if cond else 'FAIL'}  {name}"
+            f"{('  -- ' + detail) if detail else ''}"
+        )
 
     tmp = tempfile.mkdtemp()
     ref = os.path.join(tmp, "ref.nc")
@@ -695,44 +893,61 @@ def selftest():
 
     good = os.path.join(tmp, "good.nc")
     _mkdaily(good)
-    check("identical files are structurally interchangeable",
-          not structural_diff(describe(good), describe(ref)))
+    check(
+        "identical files are structurally interchangeable",
+        not structural_diff(describe(good), describe(ref)),
+    )
 
     prov = os.path.join(tmp, "prov.nc")
     _mkdaily(prov, gattrs={"title": "different", "flux_from_climatology": "yes"})
-    check("provenance-only differences do not fail parity",
-          not structural_diff(describe(prov), describe(ref)))
+    check(
+        "provenance-only differences do not fail parity",
+        not structural_diff(describe(prov), describe(ref)),
+    )
 
-    for name, kw in [("wrong units", dict(units="gC m-2 s-1")),
-                     ("wrong fill value", dict(fill=-9999.0)),
-                     ("wrong dtype", dict(dtype="f8")),
-                     ("wrong deflate level", dict(deflate=1)),
-                     ("extra variable", dict(extra_var=True)),
-                     ("shifted latitudes", dict(lat_off=0.5)),
-                     ("truncated time axis", dict(nt=12))]:
+    for name, kw in [
+        ("wrong units", dict(units="gC m-2 s-1")),
+        ("wrong fill value", dict(fill=-9999.0)),
+        ("wrong dtype", dict(dtype="f8")),
+        ("wrong deflate level", dict(deflate=1)),
+        ("extra variable", dict(extra_var=True)),
+        ("shifted latitudes", dict(lat_off=0.5)),
+        ("truncated time axis", dict(nt=12)),
+    ]:
         bad = os.path.join(tmp, f"bad{abs(hash(name))}.nc")
         _mkdaily(bad, **kw)
         d = structural_diff(describe(bad), describe(ref))
-        check(f"negative control: {name} FAILS parity", bool(d),
-              d[0] if d else "NOT DETECTED")
+        check(
+            f"negative control: {name} FAILS parity",
+            bool(d),
+            d[0] if d else "NOT DETECTED",
+        )
 
     # Budget arithmetic reaches the right answer through this module's helpers.
     area = grid_area(18, 36)
-    check("uniform flux integrates to the analytic value",
-          abs(pgc(np.ones((18, 36)), area, seconds_in_month(2021, 1))
-              - area.sum() * 31 * 86400.0 / 1e15) < 1e-6)
-    check("negative control: unmasked sentinel is absurd",
-          abs(pgc(np.full((18, 36), -1e34), area,
-                  seconds_in_month(2021, 1))) > 1e6)
+    check(
+        "uniform flux integrates to the analytic value",
+        abs(
+            pgc(np.ones((18, 36)), area, seconds_in_month(2021, 1))
+            - area.sum() * 31 * 86400.0 / 1e15
+        )
+        < 1e-6,
+    )
+    check(
+        "negative control: unmasked sentinel is absurd",
+        abs(pgc(np.full((18, 36), -1e34), area, seconds_in_month(2021, 1))) > 1e6,
+    )
 
     # Round-trip arithmetic: a constant NEE file must average back exactly.
-    vals = np.full((24, 18, 36), 2.0 / 12.011)   # -> 2.0 gC m-2 s-1
+    vals = np.full((24, 18, 36), 2.0 / 12.011)  # -> 2.0 gC m-2 s-1
     live = os.path.join(tmp, "live.nc")
     _mkdaily(live, values=vals)
     dm, n = day_mean_nee_gc(live)
-    check("day_mean_nee_gc converts mol -> gC and averages",
-          n == 24 and abs(float(dm.mean()) - 2.0) < 1e-6,
-          f"mean {float(dm.mean()):.6f} gC m-2 s-1")
+    check(
+        "day_mean_nee_gc converts mol -> gC and averages",
+        n == 24 and abs(float(dm.mean()) - 2.0) < 1e-6,
+        f"mean {float(dm.mean()):.6f} gC m-2 s-1",
+    )
 
     print(f"\nSELFTEST {'PASSED' if ok else 'FAILED'}")
     return 0 if ok else 1
@@ -740,23 +955,33 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--outdir")
     ap.add_argument("--reference", help="ERA5 dir of the unmodified product")
     ap.add_argument("--source", help="concatenated monthly file that was averaged")
     ap.add_argument("--baseline", default="")
     ap.add_argument("--years", default="2021-2025")
     ap.add_argument("--version", default=os.environ.get("MICASA_VERSION", "v1"))
-    ap.add_argument("--reference-monthly",
-                    help="reference tree's monthly_1x1 dir (default: sibling "
-                         "of --reference)")
-    ap.add_argument("--roundtrip-tol", type=float, default=5e-3,
-                    help="absolute ceiling on the round-trip residual. The "
-                         "meaningful test is check 5.1b, which compares it "
-                         "against the unmodified product's own residual "
-                         "(~1.2e-3, the diurnalization's discretization).")
-    ap.add_argument("--trend-tol", type=float, default=0.02,
-                    help="PgC/yr per yr; the raw product's is ~0.4")
+    ap.add_argument(
+        "--reference-monthly",
+        help="reference tree's monthly_1x1 dir (default: sibling of --reference)",
+    )
+    ap.add_argument(
+        "--roundtrip-tol",
+        type=float,
+        default=5e-3,
+        help="absolute ceiling on the round-trip residual. The "
+        "meaningful test is check 5.1b, which compares it "
+        "against the unmodified product's own residual "
+        "(~1.2e-3, the diurnalization's discretization).",
+    )
+    ap.add_argument(
+        "--trend-tol",
+        type=float,
+        default=0.02,
+        help="PgC/yr per yr; the raw product's is ~0.4",
+    )
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
 

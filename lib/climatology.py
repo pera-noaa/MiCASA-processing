@@ -18,6 +18,7 @@ is unit-testable standalone -- tests/test_climatology.py.
 
 Standard library + numpy only.
 """
+
 import calendar
 import datetime as _dt
 import warnings
@@ -42,8 +43,7 @@ def _select(months, years=None, year_start=None, year_end=None):
     return sel
 
 
-def modulo_month_mean(values, months, years=None,
-                      year_start=None, year_end=None):
+def modulo_month_mean(values, months, years=None, year_start=None, year_end=None):
     """Mean of each calendar month across the time axis.
 
     values : ndarray, axis 0 is time.

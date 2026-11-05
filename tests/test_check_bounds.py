@@ -7,6 +7,7 @@ for these tests needs only numpy.
 Run:  python3 tests/test_check_bounds.py
 Exits non-zero on any failure.
 """
+
 import os
 import sys
 
@@ -25,13 +26,17 @@ def check(name, ok):
 # --- zero / sign / linearity ----------------------------------------------
 check("zero flux -> 0 TgC/yr", flux_to_tgc_per_year(0.0) == 0.0)
 check("negative flux -> negative TgC/yr", flux_to_tgc_per_year(-1.0) < 0.0)
-check("doubling the flux doubles the result",
-      abs(flux_to_tgc_per_year(2.0) - 2.0 * flux_to_tgc_per_year(1.0)) < 1e-6)
+check(
+    "doubling the flux doubles the result",
+    abs(flux_to_tgc_per_year(2.0) - 2.0 * flux_to_tgc_per_year(1.0)) < 1e-6,
+)
 
 # --- conversion is mean_flux * EARTH_AREA * SECONDS_IN_YEAR / 1e15 ---------
 expected = 1.0 * EARTH_AREA * SECONDS_IN_YEAR / 1e15
-check("flux_to_tgc_per_year(1.0) == EARTH_AREA * SECONDS_IN_YEAR / 1e15",
-      abs(flux_to_tgc_per_year(1.0) - expected) <= 1e-9 * expected)
+check(
+    "flux_to_tgc_per_year(1.0) == EARTH_AREA * SECONDS_IN_YEAR / 1e15",
+    abs(flux_to_tgc_per_year(1.0) - expected) <= 1e-9 * expected,
+)
 
 # --- constants are physically sane ----------------------------------------
 # Earth surface area ~ 5.1e14 m^2; a (Julian) year ~ 3.156e7 s.

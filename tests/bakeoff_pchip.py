@@ -8,12 +8,14 @@ sampled at hourly resolution over the full multi-year record.
 
 Run from MiCASA_v2/ working directory after cat_monthly.sh.
 """
+
 import sys
 import numpy as np
 import netCDF4 as nc
 from scipy.interpolate import PchipInterpolator
 
 MONTHLY = "monthly_1x1/MiCASA_v1_flux_x360_y180_monthly.nc"
+
 
 # ---- PIQS port (Rasmussen 1991 S2 smoothness, from piqs.r.txt) -------------
 def piqs(x, ybar):
@@ -24,9 +26,9 @@ def piqs(x, ybar):
     returns dict(a, b, c, y) where each segment is
         f_i(t) = a[i]*(t - x[i])**2 + b[i]*(t - x[i]) + c[i]
     """
-    x    = np.asarray(x, dtype=np.float64)
+    x = np.asarray(x, dtype=np.float64)
     ybar = np.asarray(ybar, dtype=np.float64)
-    n    = len(x) - 1
+    n = len(x) - 1
     if n < 3:
         raise ValueError("piqs requires at least 3 segments")
     delta = np.diff(x)
@@ -40,20 +42,28 @@ def piqs(x, ybar):
             A[i, i - 1] = delta[i + 1]
         A[i, i] = 2 * (delta[i] + delta[i + 1])
 
-    g1 = np.zeros(n - 1); g1[0] = -delta[1]
-    g2 = np.zeros(n - 1); g2[-1] = -delta[n - 2]
-    g3 = 3 * (delta[:n - 1] * ybar[1:n] + delta[1:n] * ybar[:n - 1])
+    g1 = np.zeros(n - 1)
+    g1[0] = -delta[1]
+    g2 = np.zeros(n - 1)
+    g2[-1] = -delta[n - 2]
+    g3 = 3 * (delta[: n - 1] * ybar[1:n] + delta[1:n] * ybar[: n - 1])
 
     # Forward elimination (Thomas)
     for i in range(1, n - 1):
         z = A[i, i - 1] / A[i - 1, i - 1]
         A[i, i] -= z * A[i - 1, i]
-        g1[i]   -= z * g1[i - 1]
-        g3[i]   -= z * g3[i - 1]
+        g1[i] -= z * g1[i - 1]
+        g3[i] -= z * g3[i - 1]
 
-    f1 = np.empty(n + 1); f2 = np.empty(n + 1); f3 = np.empty(n + 1)
-    f1[0] = 1.0; f2[0] = 0.0; f3[0] = 0.0
-    f1[n] = 0.0; f2[n] = 1.0; f3[n] = 0.0
+    f1 = np.empty(n + 1)
+    f2 = np.empty(n + 1)
+    f3 = np.empty(n + 1)
+    f1[0] = 1.0
+    f2[0] = 0.0
+    f3[0] = 0.0
+    f1[n] = 0.0
+    f2[n] = 1.0
+    f3[n] = 0.0
     f1[n - 1] = g1[n - 2] / A[n - 2, n - 2]
     f2[n - 1] = g2[n - 2] / A[n - 2, n - 2]
     f3[n - 1] = g3[n - 2] / A[n - 2, n - 2]
@@ -64,9 +74,9 @@ def piqs(x, ybar):
 
     # Smoothness condition (Eq 15)
     inv_d3 = 1.0 / delta**3
-    sum_f1 = f1[:n] + f1[1:n + 1]
-    sum_f2 = f2[:n] + f2[1:n + 1]
-    sum_f3 = f3[:n] + f3[1:n + 1]
+    sum_f1 = f1[:n] + f1[1 : n + 1]
+    sum_f2 = f2[:n] + f2[1 : n + 1]
+    sum_f3 = f3[:n] + f3[1 : n + 1]
     t1 = np.sum(inv_d3 * sum_f1 * (2 * ybar - sum_f3))
     t2 = np.sum(inv_d3 * sum_f2 * (2 * ybar - sum_f3))
     R11 = np.sum(inv_d3 * sum_f1 * sum_f1)
@@ -79,8 +89,8 @@ def piqs(x, ybar):
     for i in range(1, n):
         y[i] = f1[i] * y[0] + f2[i] * y[n] + f3[i]
 
-    a = (3 * y[:n] + 3 * y[1:n + 1] - 6 * ybar) / delta**2
-    b = (-4 * y[:n] - 2 * y[1:n + 1] + 6 * ybar) / delta
+    a = (3 * y[:n] + 3 * y[1 : n + 1] - 6 * ybar) / delta**2
+    b = (-4 * y[:n] - 2 * y[1 : n + 1] + 6 * ybar) / delta
     c = y[:n].copy()
     return dict(a=a, b=b, c=c, y=y)
 
@@ -92,9 +102,9 @@ def pchip_oncum(x, ybar):
     Returns the same a/b/c piecewise-quadratic structure as piqs(),
     where f_i(t) = a[i]*(t - x[i])**2 + b[i]*(t - x[i]) + c[i].
     """
-    x    = np.asarray(x, dtype=np.float64)
+    x = np.asarray(x, dtype=np.float64)
     ybar = np.asarray(ybar, dtype=np.float64)
-    n    = len(x) - 1
+    n = len(x) - 1
     delta = np.diff(x)
 
     # Cumulative integral at knots: F(x[0])=0, F(x[k+1]) = F(x[k]) + ybar[k]*delta[k]
@@ -109,7 +119,7 @@ def pchip_oncum(x, ybar):
     a = coefs[0].copy()
     b = coefs[1].copy()
     c = coefs[2].copy()
-    y = pp_d(x)     # endpoint flux values; len n+1
+    y = pp_d(x)  # endpoint flux values; len n+1
     return dict(a=a, b=b, c=c, y=y)
 
 
@@ -135,15 +145,17 @@ def metrics(name, fit, x_knot, ybar, t_hourly, sign_target):
     # 2. Integral preservation per piece (analytic)
     a, b, c = fit["a"], fit["b"], fit["c"]
     delta = np.diff(x_knot)
-    integral = a/3 * delta**3 + b/2 * delta**2 + c * delta
+    integral = a / 3 * delta**3 + b / 2 * delta**2 + c * delta
     expected = ybar * delta
-    int_max_rel = np.max(np.abs((integral - expected) / np.where(np.abs(expected) > 1e-30, expected, 1)))
+    int_max_rel = np.max(
+        np.abs((integral - expected) / np.where(np.abs(expected) > 1e-30, expected, 1))
+    )
 
     # 3. Sub-monthly smoothness: max |df/dt| per piece
     # f' = 2 a (t-x_i) + b. Max within piece is at t-x_i = 0 or delta -> |b| or |2 a delta + b|
-    df_left  = np.abs(b)
+    df_left = np.abs(b)
     df_right = np.abs(2 * a * delta + b)
-    smooth   = np.max(np.maximum(df_left, df_right))
+    smooth = np.max(np.maximum(df_left, df_right))
 
     # 4. Within-piece extremum (vertex): vertex at t-x_i = -b/(2a). Value at vertex.
     #    Compute amount by which fit overshoots the "wrong" sign.
@@ -159,17 +171,23 @@ def metrics(name, fit, x_knot, ybar, t_hourly, sign_target):
                 elif sign_target < 0 and fv > 0:
                     overshoot = max(overshoot, fv)
 
-    return dict(name=name, flip_pct=flip_pct, int_max_rel=int_max_rel,
-                smooth=smooth, overshoot=overshoot,
-                fmin=f_h.min(), fmax=f_h.max())
+    return dict(
+        name=name,
+        flip_pct=flip_pct,
+        int_max_rel=int_max_rel,
+        smooth=smooth,
+        overshoot=overshoot,
+        fmin=f_h.min(),
+        fmax=f_h.max(),
+    )
 
 
 def main():
     print(f"Loading {MONTHLY}...")
     ds = nc.Dataset(MONTHLY)
-    npp  = ds.variables["NPP"][:]   # (time, lat, lon), gC m-2 s-1
-    rh   = ds.variables["Rh"][:]
-    times = ds.variables["time"][:] # seconds since epoch
+    npp = ds.variables["NPP"][:]  # (time, lat, lon), gC m-2 s-1
+    rh = ds.variables["Rh"][:]
+    times = ds.variables["time"][:]  # seconds since epoch
     lats = ds.variables["latitude"][:]
     lons = ds.variables["longitude"][:]
 
@@ -177,6 +195,7 @@ def main():
     # Build knot times as month-start; same convention as write_piqs.r:
     #   x.time = seq(start_of_record, by="1 month", length.out=nmon+1)
     import datetime
+
     nmon = len(times)
     epoch = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
     t0 = epoch + datetime.timedelta(seconds=float(times[0]))
@@ -186,7 +205,11 @@ def main():
         m = m0 + k
         y = y0 + (m - 1) // 12
         m = (m - 1) % 12 + 1
-        knot_times.append((datetime.datetime(y, m, 1, tzinfo=datetime.timezone.utc) - epoch).total_seconds())
+        knot_times.append(
+            (
+                datetime.datetime(y, m, 1, tzinfo=datetime.timezone.utc) - epoch
+            ).total_seconds()
+        )
     x_knot = np.array(knot_times, dtype=np.float64)
 
     # Hourly times across the whole record
@@ -195,12 +218,12 @@ def main():
 
     # Representative cells: (name, lat, lon, biome notes)
     targets = [
-        ("Manaus_evergreen",   -3.0,   -60.0),
-        ("Hyytiala_boreal",    61.5,    24.0),
-        ("Sahel_savanna",      15.0,     0.0),
-        ("Polar_night_Arctic", 80.5,   100.0),
-        ("Semi-arid_Texas",    33.0,  -100.0),
-        ("Boreal_Tundra_AK",   68.0,  -150.0),
+        ("Manaus_evergreen", -3.0, -60.0),
+        ("Hyytiala_boreal", 61.5, 24.0),
+        ("Sahel_savanna", 15.0, 0.0),
+        ("Polar_night_Arctic", 80.5, 100.0),
+        ("Semi-arid_Texas", 33.0, -100.0),
+        ("Boreal_Tundra_AK", 68.0, -150.0),
     ]
     print(f"Knots: n={nmon} segments; hourly samples: {len(t_h)}")
     print()
@@ -209,7 +232,7 @@ def main():
         ilat = int(np.argmin(np.abs(lats - lat)))
         ilon = int(np.argmin(np.abs(lons - lon)))
         npp_cell = npp[:, ilat, ilon].astype(np.float64)  # gC m-2 s-1
-        rh_cell  = rh [:, ilat, ilon].astype(np.float64)
+        rh_cell = rh[:, ilat, ilon].astype(np.float64)
 
         # GPP convention: gpp = -2 * NPP / 12 (mol m-2 s-1) — but for the
         # bake-off we compare on the underlying NPP & Rh time series since
@@ -220,7 +243,9 @@ def main():
 
         # Skip cells where both fluxes are essentially zero (water/ice)
         if np.max(np.abs(npp_cell)) < 1e-15 and np.max(np.abs(rh_cell)) < 1e-15:
-            print(f"-- {name} ({lat:+.1f}, {lon:+.1f}): skip (cell at machine zero, ocean/ice)")
+            print(
+                f"-- {name} ({lat:+.1f}, {lon:+.1f}): skip (cell at machine zero, ocean/ice)"
+            )
             continue
 
         print(f"=== {name} ({lat:+.1f}, {lon:+.1f}) [grid {ilat},{ilon}] ===")
@@ -229,7 +254,7 @@ def main():
 
         for var_name, ybar, sign_target in [
             ("NPP", npp_cell, +1),  # NPP is non-negative
-            ("Rh",  rh_cell,  +1),  # Rh is non-negative
+            ("Rh", rh_cell, +1),  # Rh is non-negative
         ]:
             try:
                 pf = piqs(x_knot, ybar)
@@ -237,26 +262,33 @@ def main():
                 print(f"   {var_name} PIQS FAILED: {e}")
                 continue
             ph = pchip_oncum(x_knot, ybar)
-            mp = metrics("PIQS",  pf, x_knot, ybar, t_h, sign_target)
+            mp = metrics("PIQS", pf, x_knot, ybar, t_h, sign_target)
             mc = metrics("PCHIP", ph, x_knot, ybar, t_h, sign_target)
             rows.append((name, var_name, mp, mc))
             for m in (mp, mc):
-                print(f"   {var_name:3s} {m['name']:5s}: flip%={m['flip_pct']:6.3f}  int_rel={m['int_max_rel']:.2e}  "
-                      f"max_overshoot={m['overshoot']:.2e}  smooth(max|df|)={m['smooth']:.2e}  "
-                      f"fmin={m['fmin']:.2e}  fmax={m['fmax']:.2e}")
+                print(
+                    f"   {var_name:3s} {m['name']:5s}: flip%={m['flip_pct']:6.3f}  int_rel={m['int_max_rel']:.2e}  "
+                    f"max_overshoot={m['overshoot']:.2e}  smooth(max|df|)={m['smooth']:.2e}  "
+                    f"fmin={m['fmin']:.2e}  fmax={m['fmax']:.2e}"
+                )
         print()
 
     # Aggregate summary
     print("=" * 88)
     print("Aggregate (median across cells × NPP/Rh):")
     print("=" * 88)
-    for label, key in [("flip%", "flip_pct"),
-                       ("int_max_rel", "int_max_rel"),
-                       ("max_overshoot", "overshoot"),
-                       ("smooth", "smooth")]:
-        piqs_vals  = [r[2][key] for r in rows]
+    for label, key in [
+        ("flip%", "flip_pct"),
+        ("int_max_rel", "int_max_rel"),
+        ("max_overshoot", "overshoot"),
+        ("smooth", "smooth"),
+    ]:
+        piqs_vals = [r[2][key] for r in rows]
         pchip_vals = [r[3][key] for r in rows]
-        print(f"  {label:14s}: PIQS median={np.median(piqs_vals):.3e}  PCHIP median={np.median(pchip_vals):.3e}")
+        print(
+            f"  {label:14s}: PIQS median={np.median(piqs_vals):.3e}  PCHIP median={np.median(pchip_vals):.3e}"
+        )
+
 
 if __name__ == "__main__":
     main()

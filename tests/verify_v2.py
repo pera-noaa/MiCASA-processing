@@ -19,7 +19,9 @@ backend set below (plots were only ever rendered in interactive Jupyter).
 History: this was generated as verify_v2.ipynb by build_verify_v2.py and run
 headless by run_verify_v2.py; collapsed to this single runnable script.
 """
+
 import matplotlib
+
 matplotlib.use("Agg")  # headless: no display, plt.show() is a no-op
 
 
@@ -34,36 +36,51 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-WORK_DIR     = Path(os.environ.get("WORK_DIR", os.getcwd()))
+WORK_DIR = Path(os.environ.get("WORK_DIR", os.getcwd()))
 MONTHLY_FILE = WORK_DIR / "monthly_1x1/MiCASA_v1_flux_x360_y180_monthly.nc"
-FIT_RDA      = WORK_DIR / "fit.piqs.rda"
-ERA5_DIR     = WORK_DIR / "ERA5"
-JOBS_DIR     = WORK_DIR / "jobs"
-DAILY_DIR    = WORK_DIR / "daily_1x1"
+FIT_RDA = WORK_DIR / "fit.piqs.rda"
+ERA5_DIR = WORK_DIR / "ERA5"
+JOBS_DIR = WORK_DIR / "jobs"
+DAILY_DIR = WORK_DIR / "daily_1x1"
 # MET_BASE is the root of the TM5 ERA5 meteo tree. Set CARBONTRACKER
 # to the directory containing METEO/...; the default below is a no-op
 # placeholder so the file parses, but Section-7-and-later checks need a
 # real path to find ssrd files.
-MET_BASE     = Path(os.environ.get("CARBONTRACKER", ".")) \
-               / "METEO/tm5-nc/ec/ea/h06h18tr1/sfc/glb100x100"
-MET_BASE_FALLBACK = Path(os.environ.get("CARBONTRACKER", "."))                         / "METEO/tm5-nc/ec/ea_0005/h06h18tr1/sfc/glb100x100"
+MET_BASE = (
+    Path(os.environ.get("CARBONTRACKER", "."))
+    / "METEO/tm5-nc/ec/ea/h06h18tr1/sfc/glb100x100"
+)
+MET_BASE_FALLBACK = (
+    Path(os.environ.get("CARBONTRACKER", "."))
+    / "METEO/tm5-nc/ec/ea_0005/h06h18tr1/sfc/glb100x100"
+)
 
 PASS, FAIL, WARN, INFO = "PASS", "FAIL", "WARN", "INFO"
 _RESULTS = []
 
+
 def record(check_id, name, status, detail=""):
     _RESULTS.append((check_id, name, status, detail))
-    color = {PASS: "\x1b[32m", FAIL: "\x1b[31m",
-             WARN: "\x1b[33m", INFO: "\x1b[34m"}.get(status, "")
+    color = {
+        PASS: "\x1b[32m",
+        FAIL: "\x1b[31m",
+        WARN: "\x1b[33m",
+        INFO: "\x1b[34m",
+    }.get(status, "")
     reset = "\x1b[0m"
     print(f"{color}[{status}]{reset} {check_id} {name}: {detail}")
 
+
 # Quick orientation: what is on disk?
 print(f"WORK_DIR     = {WORK_DIR}")
-print(f"MONTHLY_FILE = {MONTHLY_FILE} ({'exists' if MONTHLY_FILE.exists() else 'MISSING'})")
+print(
+    f"MONTHLY_FILE = {MONTHLY_FILE} ({'exists' if MONTHLY_FILE.exists() else 'MISSING'})"
+)
 print(f"FIT_RDA      = {FIT_RDA} ({'exists' if FIT_RDA.exists() else 'MISSING'})")
 print(f"ERA5/        = {len(list(ERA5_DIR.glob('fluxes_*.nc')))} fluxes_*.nc files")
-print(f"daily_1x1/   = {len(list(DAILY_DIR.glob('*.nc')))} *.nc files (incl. clim + symlinks)")
+print(
+    f"daily_1x1/   = {len(list(DAILY_DIR.glob('*.nc')))} *.nc files (incl. clim + symlinks)"
+)
 print(f"jobs/        = {len(list(JOBS_DIR.glob('*')))} log files")
 
 # ======================================================================
@@ -84,19 +101,26 @@ cid, cname = "1.1", "monthly_cat schema"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     problems = []
-    if ds.sizes.get("longitude") != 360: problems.append(f"longitude dim is {ds.sizes.get('longitude')}, expected 360")
-    if ds.sizes.get("latitude")  != 180: problems.append(f"latitude  dim is {ds.sizes.get('latitude')}, expected 180")
-    if ds.sizes.get("time", 0) < 288:    problems.append(f"time dim is {ds.sizes.get('time')}, expected >= 288")
+    if ds.sizes.get("longitude") != 360:
+        problems.append(f"longitude dim is {ds.sizes.get('longitude')}, expected 360")
+    if ds.sizes.get("latitude") != 180:
+        problems.append(f"latitude  dim is {ds.sizes.get('latitude')}, expected 180")
+    if ds.sizes.get("time", 0) < 288:
+        problems.append(f"time dim is {ds.sizes.get('time')}, expected >= 288")
     for v in ("NPP", "Rh", "FIRE", "FUEL"):
         if v not in ds.variables:
             problems.append(f"variable '{v}' missing")
     if problems:
         record(cid, cname, FAIL, "; ".join(problems))
     else:
-        record(cid, cname, PASS,
-               f"dims OK, time={ds.sizes['time']} months "
-               f"({pd.to_datetime(ds.time.values[0]).strftime('%Y-%m')}..."
-               f"{pd.to_datetime(ds.time.values[-1]).strftime('%Y-%m')})")
+        record(
+            cid,
+            cname,
+            PASS,
+            f"dims OK, time={ds.sizes['time']} months "
+            f"({pd.to_datetime(ds.time.values[0]).strftime('%Y-%m')}..."
+            f"{pd.to_datetime(ds.time.values[-1]).strftime('%Y-%m')})",
+        )
     ds.close()
 except Exception as e:
     record(cid, cname, FAIL, f"exception: {e}")
@@ -119,8 +143,13 @@ if not helper.exists():
 else:
     # Run the helper (also computes Check 2.1 residuals -- reused below).
     try:
-        r = subprocess.run(["Rscript", str(helper), str(out_json)],
-                           cwd=WORK_DIR, capture_output=True, text=True, timeout=600)
+        r = subprocess.run(
+            ["Rscript", str(helper), str(out_json)],
+            cwd=WORK_DIR,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
         if r.returncode != 0:
             record(cid, cname, FAIL, f"Rscript failed: {r.stderr[-300:]}")
         else:
@@ -134,10 +163,14 @@ else:
                 record(cid, cname, FAIL, "; ".join(problems))
             else:
                 meta = _piqs["piqsfit_meta"]
-                record(cid, cname, PASS,
-                       f"nmon={_piqs['nmon']}, "
-                       f"pad=(L{meta.get('pad.left')},R{meta.get('pad.right')}), "
-                       f"written {meta.get('written.at')}")
+                record(
+                    cid,
+                    cname,
+                    PASS,
+                    f"nmon={_piqs['nmon']}, "
+                    f"pad=(L{meta.get('pad.left')},R{meta.get('pad.right')}), "
+                    f"written {meta.get('written.at')}",
+                )
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
 
@@ -150,7 +183,18 @@ else:
 # ======================================================================
 
 cid, cname = "1.3", "fluxes_*.nc schema + NaN scan"
-expected_vars = {"GPP", "resp", "NEE", "QGPP", "qresp", "ssr", "t2m", "stl1", "swvl1", "decimal_date"}
+expected_vars = {
+    "GPP",
+    "resp",
+    "NEE",
+    "QGPP",
+    "qresp",
+    "ssr",
+    "t2m",
+    "stl1",
+    "swvl1",
+    "decimal_date",
+}
 files = sorted(ERA5_DIR.glob("fluxes_*.nc"))
 if not files:
     record(cid, cname, WARN, "no fluxes_*.nc files yet (diurnalize not run?)")
@@ -161,14 +205,14 @@ else:
     land_mask_2d = None
     try:
         ds_m = xr.open_dataset(MONTHLY_FILE)
-        land_mask_2d = (np.abs(ds_m["NPP"]).max(dim="time").values > 1e-15)  # (lat, lon)
+        land_mask_2d = np.abs(ds_m["NPP"]).max(dim="time").values > 1e-15  # (lat, lon)
         ds_m.close()
     except Exception:
         pass
 
     bad = []
     nan_counts = []
-    sample_idx = sorted({0, len(files)//2, len(files)-1})
+    sample_idx = sorted({0, len(files) // 2, len(files) - 1})
     for i in sample_idx:
         f = files[i]
         try:
@@ -184,7 +228,9 @@ else:
                 for v in ("NEE", "GPP", "resp"):
                     if v in ds:
                         arr = ds[v].isel(latitude=lat_ix).values
-                        bad_mask = (np.isnan(arr) | np.isinf(arr)) & land_band[None, :, :]
+                        bad_mask = (np.isnan(arr) | np.isinf(arr)) & land_band[
+                            None, :, :
+                        ]
                         n_bad = int(bad_mask.sum())
                         if n_bad:
                             pct = 100.0 * n_bad / max(n_land_hours_total, 1)
@@ -207,13 +253,21 @@ else:
     if bad or nan_problems:
         record(cid, cname, FAIL, "; ".join((bad + nan_problems)[:6]))
     elif nan_counts:
-        record(cid, cname, WARN,
-               f"{len(sample_idx)}/{len(files)} files; minor NaN over land (<1%): "
-               f"{'; '.join(nan_counts[:4])}")
+        record(
+            cid,
+            cname,
+            WARN,
+            f"{len(sample_idx)}/{len(files)} files; minor NaN over land (<1%): "
+            f"{'; '.join(nan_counts[:4])}",
+        )
     else:
-        record(cid, cname, PASS,
-               f"checked {len(sample_idx)}/{len(files)} files (first/mid/last); schema OK, "
-               f"no NaN/Inf over land in [-60,60] latitude band")
+        record(
+            cid,
+            cname,
+            PASS,
+            f"checked {len(sample_idx)}/{len(files)} files (first/mid/last); schema OK, "
+            f"no NaN/Inf over land in [-60,60] latitude band",
+        )
 
 # ======================================================================
 # ### Check 1.4 — ERA5 meteo coverage matches diurnalized year range
@@ -230,7 +284,8 @@ files = sorted(ERA5_DIR.glob("fluxes_*.nc"))
 missing = []
 for f in files:
     m = re.search(r"fluxes_(\d{4})(\d{2})\.nc$", f.name)
-    if not m: continue
+    if not m:
+        continue
     yr, mo = m.group(1), m.group(2)
     # Probe the first-day t2m file in the primary then fallback tree.
     rel = f"{yr}/{mo}/t2m_{yr}{mo}01_00p01.nc"
@@ -239,9 +294,13 @@ for f in files:
 if not files:
     record(cid, cname, INFO, "no fluxes_*.nc to check yet")
 elif missing:
-    record(cid, cname, FAIL,
-           f"{len(missing)} fluxes_*.nc files lack a corresponding meteo probe; "
-           f"first few: {missing[:6]}")
+    record(
+        cid,
+        cname,
+        FAIL,
+        f"{len(missing)} fluxes_*.nc files lack a corresponding meteo probe; "
+        f"first few: {missing[:6]}",
+    )
 else:
     record(cid, cname, PASS, f"every {len(files)} fluxes file has meteo on disk")
 
@@ -264,18 +323,24 @@ else:
 
 cid_g, cid_r = "2.1.gpp", "2.1.rtot"
 out_json = WORK_DIR / "verify_piqs_invariants.json"
-TOL_ABS = 1e-9   # gC m-2 s-1
+TOL_ABS = 1e-9  # gC m-2 s-1
 TOL_REL = 1e-6
 if not out_json.exists():
-    record(cid_g, "PIQS integral preservation (GPP)", FAIL,
-           f"helper output {out_json.name} missing -- did Check 1.2 run?")
+    record(
+        cid_g,
+        "PIQS integral preservation (GPP)",
+        FAIL,
+        f"helper output {out_json.name} missing -- did Check 1.2 run?",
+    )
 else:
     _piqs = json.loads(out_json.read_text())
     for cid, key, label in [(cid_g, "gpp", "GPP"), (cid_r, "rtot", "Rtot")]:
         s = _piqs[key]
-        detail = (f"max_abs={s['max_abs_residual']:.2e} "
-                  f"max_rel={s['max_rel_residual']:.2e} "
-                  f"frac>1e-9 abs={s['frac_abs_resid_gt_1e9']:.4f}")
+        detail = (
+            f"max_abs={s['max_abs_residual']:.2e} "
+            f"max_rel={s['max_rel_residual']:.2e} "
+            f"frac>1e-9 abs={s['frac_abs_resid_gt_1e9']:.4f}"
+        )
         ok_abs = s["max_abs_residual"] < TOL_ABS
         ok_rel = s["max_rel_residual"] < TOL_REL
         if ok_abs and ok_rel:
@@ -298,22 +363,28 @@ if not files:
     record(cid, cname, INFO, "no fluxes_*.nc to check yet")
 else:
     # Use the middle file for a representative sample
-    f = files[len(files)//2]
+    f = files[len(files) // 2]
     m = re.search(r"fluxes_(\d{4})(\d{2})\.nc$", f.name)
     yr, mo = m.group(1), m.group(2)
-    monthly_pm = WORK_DIR / "monthly_1x1" / f"MiCASA_v1_flux_x360_y180_monthly_{yr}{mo}.nc"
+    monthly_pm = (
+        WORK_DIR / "monthly_1x1" / f"MiCASA_v1_flux_x360_y180_monthly_{yr}{mo}.nc"
+    )
     if not monthly_pm.exists():
-        record(cid, cname, WARN, f"per-month input {monthly_pm.name} missing -- skipping")
+        record(
+            cid, cname, WARN, f"per-month input {monthly_pm.name} missing -- skipping"
+        )
     else:
         try:
-            ds_h = xr.open_dataset(f)            # hourly
-            ds_m = xr.open_dataset(monthly_pm)   # monthly mean (one timestep)
+            ds_h = xr.open_dataset(f)  # hourly
+            ds_m = xr.open_dataset(monthly_pm)  # monthly mean (one timestep)
             # Convert sign / units: gpp.mn = -2*NPP/12 in mol m-2 s-1
             # In monthly file, NPP is in gC m-2 s-1; gC -> mol = / 12
             gpp_mn_expected = (-2.0 * ds_m["NPP"].squeeze() / 12.0).values
-            rtot_mn_expected = (ds_m["Rh"].squeeze() / 12.0 - 0.5 * gpp_mn_expected).values
-            gpp_mn_actual    = ds_h["GPP"].mean(dim="time").values
-            resp_mn_actual   = ds_h["resp"].mean(dim="time").values
+            rtot_mn_expected = (
+                ds_m["Rh"].squeeze() / 12.0 - 0.5 * gpp_mn_expected
+            ).values
+            gpp_mn_actual = ds_h["GPP"].mean(dim="time").values
+            resp_mn_actual = ds_h["resp"].mean(dim="time").values
             # Mask to cells with absolute monthly mean above a robust
             # land-flux threshold. 1e-15 mol m-2 s-1 was too low: it
             # admits cells right at the float-zero boundary, where the
@@ -339,9 +410,11 @@ else:
                 # cells right at the threshold edge).
                 p99_g = float(np.percentile(rel_g, 99))
                 p99_r = float(np.percentile(rel_r, 99))
-                detail = (f"sample {f.name}: GPP rel diff p50={np.median(rel_g):.2e} "
-                          f"p99={p99_g:.2e}; "
-                          f"resp rel diff p50={np.median(rel_r):.2e} p99={p99_r:.2e}")
+                detail = (
+                    f"sample {f.name}: GPP rel diff p50={np.median(rel_g):.2e} "
+                    f"p99={p99_g:.2e}; "
+                    f"resp rel diff p50={np.median(rel_r):.2e} p99={p99_r:.2e}"
+                )
                 # 5% p99 rel-diff tolerance. The polar-night clip in
                 # diurnalize-ERA5.r legitimately zeros GPP wherever
                 # ssrd=0, which breaks strict mass conservation by a
@@ -357,7 +430,8 @@ else:
                     record(cid, cname, PASS, detail)
                 else:
                     record(cid, cname, FAIL, detail)
-            ds_h.close(); ds_m.close()
+            ds_h.close()
+            ds_m.close()
         except Exception as e:
             record(cid, cname, FAIL, f"exception: {e}")
 
@@ -372,20 +446,27 @@ else:
 cid, cname = "2.3", "monthly time monotonicity"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
-    t  = pd.to_datetime(ds.time.values)
+    t = pd.to_datetime(ds.time.values)
     dt = np.diff(t.values).astype("timedelta64[D]").astype(float)
     problems = []
-    if not np.all(dt > 0): problems.append("time not monotonic")
+    if not np.all(dt > 0):
+        problems.append("time not monotonic")
     if not (28 <= dt.min() <= 32 and 28 <= dt.max() <= 32):
-        problems.append(f"dt range [{dt.min():.1f},{dt.max():.1f}] days outside [28,32]")
+        problems.append(
+            f"dt range [{dt.min():.1f},{dt.max():.1f}] days outside [28,32]"
+        )
     if np.median(dt) < 28 or np.median(dt) > 32:
         problems.append(f"median dt={np.median(dt):.1f} days, expected ~30.4")
     if problems:
         record(cid, cname, FAIL, "; ".join(problems))
     else:
-        record(cid, cname, PASS,
-               f"{len(t)} timestamps, {t[0].strftime('%Y-%m')}..{t[-1].strftime('%Y-%m')}, "
-               f"median dt={np.median(dt):.2f} days")
+        record(
+            cid,
+            cname,
+            PASS,
+            f"{len(t)} timestamps, {t[0].strftime('%Y-%m')}..{t[-1].strftime('%Y-%m')}, "
+            f"median dt={np.median(dt):.2f} days",
+        )
     ds.close()
 except Exception as e:
     record(cid, cname, FAIL, f"exception: {e}")
@@ -401,19 +482,23 @@ except Exception as e:
 cid, cname = "2.4", "daily->monthly mass conservation"
 # Pick a recent fully-real month -- use the last month with both
 # daily and monthly inputs available.
-monthly_files = sorted((WORK_DIR / "monthly_1x1").glob(
-    "MiCASA_v1_flux_x360_y180_monthly_2*.nc"))
+monthly_files = sorted(
+    (WORK_DIR / "monthly_1x1").glob("MiCASA_v1_flux_x360_y180_monthly_2*.nc")
+)
 chosen = None
 for f in reversed(monthly_files):
     m = re.search(r"monthly_(\d{4})(\d{2})\.nc$", f.name)
-    if not m: continue
+    if not m:
+        continue
     yr, mo = m.group(1), m.group(2)
     sample_day = DAILY_DIR / f"MiCASA_v1_flux_x360_y180_daily_{yr}{mo}01.nc"
     if sample_day.exists() and not sample_day.is_symlink():
-        chosen = (f, yr, mo); break
+        chosen = (f, yr, mo)
+        break
     # Allow symlinks too (vNRT-relabelled days)
     if sample_day.exists():
-        chosen = (f, yr, mo); break
+        chosen = (f, yr, mo)
+        break
 if chosen is None:
     record(cid, cname, INFO, "no month found with both per-month and per-day files")
 else:
@@ -423,24 +508,28 @@ else:
         record(cid, cname, INFO, f"no daily files for {yr}-{mo}")
     else:
         try:
-            ds_d = xr.open_mfdataset([str(p) for p in days], combine="nested",
-                                     concat_dim="time")
+            ds_d = xr.open_mfdataset(
+                [str(p) for p in days], combine="nested", concat_dim="time"
+            )
             ds_m = xr.open_dataset(f_m)
             npp_d_mean = ds_d["NPP"].mean(dim="time").values
-            npp_m      = ds_m["NPP"].squeeze().values
+            npp_m = ds_m["NPP"].squeeze().values
             # Active land mask
             mask = np.abs(npp_m) > 1e-15
             if mask.sum() == 0:
                 record(cid, cname, WARN, f"no active land cells in {yr}-{mo}")
             else:
                 rel = np.abs((npp_d_mean - npp_m)[mask] / npp_m[mask])
-                detail = (f"{yr}-{mo} ({len(days)} daily files), NPP max_rel={rel.max():.2e}, "
-                          f"median={np.median(rel):.2e}")
+                detail = (
+                    f"{yr}-{mo} ({len(days)} daily files), NPP max_rel={rel.max():.2e}, "
+                    f"median={np.median(rel):.2e}"
+                )
                 if rel.max() < 0.01:
                     record(cid, cname, PASS, detail)
                 else:
                     record(cid, cname, FAIL, detail)
-            ds_d.close(); ds_m.close()
+            ds_d.close()
+            ds_m.close()
         except Exception as e:
             record(cid, cname, FAIL, f"exception: {e}")
 
@@ -458,15 +547,20 @@ else:
 # ======================================================================
 
 cid, cname = "3.1", "sign-flip rate aggregate"
-pat_gpp = re.compile(r"PIQS sign-flip \[GPP > 0\]:\s+\d+ / \d+ cells \(([0-9.]+)%\), \d+ / \d+ cell-hours \(([0-9.]+)%\)")
-pat_rsp = re.compile(r"PIQS sign-flip \[resp < 0\]:\s+\d+ / \d+ cells \(([0-9.]+)%\), \d+ / \d+ cell-hours \(([0-9.]+)%\)")
+pat_gpp = re.compile(
+    r"PIQS sign-flip \[GPP > 0\]:\s+\d+ / \d+ cells \(([0-9.]+)%\), \d+ / \d+ cell-hours \(([0-9.]+)%\)"
+)
+pat_rsp = re.compile(
+    r"PIQS sign-flip \[resp < 0\]:\s+\d+ / \d+ cells \(([0-9.]+)%\), \d+ / \d+ cell-hours \(([0-9.]+)%\)"
+)
 # Pick the most-recent log per year so tagged reruns (e.g. d-YYYY-pchip.o*)
 # supersede the original d-YYYY-MiCASA.o* logs.
 year_pat = re.compile(r"d-(\d{4})-")
 by_year = {}
 for L in JOBS_DIR.glob("d-*.o*"):
     mY = year_pat.match(L.name)
-    if not mY: continue
+    if not mY:
+        continue
     y = mY.group(1)
     if y not in by_year or L.stat().st_mtime > by_year[y].stat().st_mtime:
         by_year[y] = L
@@ -479,19 +573,23 @@ else:
         try:
             txt = L.read_text(errors="ignore")
             gpp_cells += [float(m.group(1)) for m in pat_gpp.finditer(txt)]
-            gpp_chs   += [float(m.group(2)) for m in pat_gpp.finditer(txt)]
+            gpp_chs += [float(m.group(2)) for m in pat_gpp.finditer(txt)]
             rsp_cells += [float(m.group(1)) for m in pat_rsp.finditer(txt)]
-            rsp_chs   += [float(m.group(2)) for m in pat_rsp.finditer(txt)]
+            rsp_chs += [float(m.group(2)) for m in pat_rsp.finditer(txt)]
         except Exception:
             continue
     if not gpp_chs:
-        record(cid, cname, WARN, f"{len(logs)} logs, but no PIQS sign-flip lines parsed")
+        record(
+            cid, cname, WARN, f"{len(logs)} logs, but no PIQS sign-flip lines parsed"
+        )
     else:
-        mg, xg = float(np.mean(gpp_chs)),  float(np.max(gpp_chs))
+        mg, xg = float(np.mean(gpp_chs)), float(np.max(gpp_chs))
         mr, xr_ = float(np.mean(rsp_chs)), float(np.max(rsp_chs))
-        detail = (f"{len(gpp_chs)} months: "
-                  f"GPP cell-hour mean={mg:.2f}% max={xg:.2f}%; "
-                  f"resp cell-hour mean={mr:.3f}% max={xr_:.3f}%")
+        detail = (
+            f"{len(gpp_chs)} months: "
+            f"GPP cell-hour mean={mg:.2f}% max={xg:.2f}%; "
+            f"resp cell-hour mean={mr:.3f}% max={xr_:.3f}%"
+        )
         if mg > 15.0 or mr > 5.0:
             status = FAIL
         elif mg > 5.0 or mr > 1.0:
@@ -516,32 +614,47 @@ else:
 cid, cname = "4.1", "v1<->vNRT splice continuity"
 csv_path = WORK_DIR / "diag_v1_vNRT_handoff.csv"
 if not csv_path.exists():
-    record(cid, cname, INFO,
-           "diag_v1_vNRT_handoff.csv not found -- run archive/diag_v1_vNRT_handoff.r first")
+    record(
+        cid,
+        cname,
+        INFO,
+        "diag_v1_vNRT_handoff.csv not found -- run archive/diag_v1_vNRT_handoff.r first",
+    )
 else:
     df = pd.read_csv(csv_path)
-    df["yyyymm"] = df["year"]*100 + df["month"]
+    df["yyyymm"] = df["year"] * 100 + df["month"]
     # Boundary at 2025-01 = 202501
     before = df[df["yyyymm"] == 202412]
-    after  = df[df["yyyymm"] == 202501]
+    after = df[df["yyyymm"] == 202501]
     if len(before) == 0:
         record(cid, cname, WARN, "no 2024-12 row in diagnostic CSV")
     elif len(after) == 0:
-        record(cid, cname, INFO,
-               "no 2025-01 row yet -- ingest of vNRT 2025 monthlies probably hasn't completed")
+        record(
+            cid,
+            cname,
+            INFO,
+            "no 2025-01 row yet -- ingest of vNRT 2025 monthlies probably hasn't completed",
+        )
     else:
         problems = []
         for v in ("NPP", "Rh"):
-            if v not in df.columns: continue
+            if v not in df.columns:
+                continue
             b, a = float(before[v].iloc[0]), float(after[v].iloc[0])
             rel_jump = abs(a - b) / max(abs(b), 1e-12)
             if rel_jump > 0.10:
-                problems.append(f"{v}: 2024-12={b:.1f} -> 2025-01={a:.1f} (rel jump {rel_jump:.1%})")
+                problems.append(
+                    f"{v}: 2024-12={b:.1f} -> 2025-01={a:.1f} (rel jump {rel_jump:.1%})"
+                )
         if problems:
             record(cid, cname, WARN, "; ".join(problems))
         else:
-            record(cid, cname, PASS,
-                   f"NPP/Rh global totals continuous within 10% across the v1<->vNRT splice")
+            record(
+                cid,
+                cname,
+                PASS,
+                f"NPP/Rh global totals continuous within 10% across the v1<->vNRT splice",
+            )
 
 # ======================================================================
 # ## Summary
@@ -549,12 +662,15 @@ else:
 
 # PASS/FAIL/WARN/INFO counts and the table of all results.
 from collections import Counter
+
 counts = Counter(r[2] for r in _RESULTS)
 print("=" * 60)
-print(f"  PASS={counts.get(PASS,0):3d}  "
-      f"FAIL={counts.get(FAIL,0):3d}  "
-      f"WARN={counts.get(WARN,0):3d}  "
-      f"INFO={counts.get(INFO,0):3d}")
+print(
+    f"  PASS={counts.get(PASS, 0):3d}  "
+    f"FAIL={counts.get(FAIL, 0):3d}  "
+    f"WARN={counts.get(WARN, 0):3d}  "
+    f"INFO={counts.get(INFO, 0):3d}"
+)
 print("=" * 60)
 print(f"{'check':<12} {'status':<6} {'name':<40} detail")
 print("-" * 60)
@@ -609,36 +725,50 @@ cid, cname = "P2.0", "build summary cube"
 SUMMARY_CSV = WORK_DIR / "verify_v2_summary.csv"
 files = sorted(ERA5_DIR.glob("fluxes_*.nc"))
 
+
 def needs_rebuild():
-    if not SUMMARY_CSV.exists(): return True
+    if not SUMMARY_CSV.exists():
+        return True
     cache_mtime = SUMMARY_CSV.stat().st_mtime
     for f in files:
-        if f.stat().st_mtime > cache_mtime: return True
+        if f.stat().st_mtime > cache_mtime:
+            return True
     return False
 
+
 R_EARTH = 6371007.2  # m
+
+
 def gridcell_area_m2():
     # 1° x 1° grid; latitude bands -89.5..89.5
     lat_edges = np.arange(-90, 91, 1) * np.pi / 180  # 181 edges
     # area = R^2 * (sin(lat_top) - sin(lat_bot)) * dlon (radians)
     dlon = np.pi / 180  # 1° in radians
-    lat_band_area = R_EARTH ** 2 * (np.sin(lat_edges[1:]) - np.sin(lat_edges[:-1])) * dlon  # 180
+    lat_band_area = (
+        R_EARTH**2 * (np.sin(lat_edges[1:]) - np.sin(lat_edges[:-1])) * dlon
+    )  # 180
     # Replicate to 360 longitudes
     return np.broadcast_to(lat_band_area[:, None], (180, 360))  # (lat, lon)
+
 
 if not files:
     record(cid, cname, INFO, "no fluxes_*.nc files yet; Phase 2 cannot run")
 elif not needs_rebuild():
     _summary = pd.read_csv(SUMMARY_CSV)
-    record(cid, cname, INFO,
-           f"cache up to date ({len(_summary)} months in {SUMMARY_CSV.name})")
+    record(
+        cid,
+        cname,
+        INFO,
+        f"cache up to date ({len(_summary)} months in {SUMMARY_CSV.name})",
+    )
 else:
     print(f"Building summary cube from {len(files)} files...")
     rows = []
     gca = gridcell_area_m2()  # (lat, lon)
     for f in files:
         m = re.search(r"fluxes_(\d{4})(\d{2})\.nc$", f.name)
-        if not m: continue
+        if not m:
+            continue
         yr, mo = int(m.group(1)), int(m.group(2))
         try:
             ds = xr.open_dataset(f)
@@ -650,25 +780,32 @@ else:
             # Convert mol m-2 s-1 → gC m-2 month-1 → integrate → GgC/month
             # = mean_flux * gca * sec_per_month * 12 (gC/mol) / 1e9 (GgC/g)
             conv = sec_per_month * 12.0 / 1.0e9
-            row = {"year": yr, "month": mo, "yyyymm": yr*100 + mo}
+            row = {"year": yr, "month": mo, "yyyymm": yr * 100 + mo}
             for v in ("NEE", "GPP", "resp"):
-                if v not in ds: continue
+                if v not in ds:
+                    continue
                 mn = ds[v].mean(dim="time").values  # (lat, lon)
                 integrand = mn * gca * conv  # GgC/month per cell
                 row[f"{v}_global"] = float(np.nansum(integrand))
                 # Latitude masks -- lat axis is 0
-                nh        = lat > 0
-                sh        = lat < 0
-                trop      = np.abs(lat) < 23.5
-                boreal    = lat > 50
-                nh_mid    = (lat > 0) & (lat < 50)
-                sh_mid    = (lat > -50) & (lat < 0)
-                polar_n   = lat > 70
-                polar_s   = lat < -70
-                for nm, mask in [("nh", nh), ("sh", sh), ("trop", trop),
-                                 ("boreal", boreal), ("nh_mid", nh_mid),
-                                 ("sh_mid", sh_mid), ("polar_n", polar_n),
-                                 ("polar_s", polar_s)]:
+                nh = lat > 0
+                sh = lat < 0
+                trop = np.abs(lat) < 23.5
+                boreal = lat > 50
+                nh_mid = (lat > 0) & (lat < 50)
+                sh_mid = (lat > -50) & (lat < 0)
+                polar_n = lat > 70
+                polar_s = lat < -70
+                for nm, mask in [
+                    ("nh", nh),
+                    ("sh", sh),
+                    ("trop", trop),
+                    ("boreal", boreal),
+                    ("nh_mid", nh_mid),
+                    ("sh_mid", sh_mid),
+                    ("polar_n", polar_n),
+                    ("polar_s", polar_s),
+                ]:
                     row[f"{v}_{nm}"] = float(np.nansum(integrand[mask, :]))
             ds.close()
             rows.append(row)
@@ -676,9 +813,13 @@ else:
             print(f"  WARN: {f.name}: {e}")
     _summary = pd.DataFrame(rows).sort_values("yyyymm").reset_index(drop=True)
     _summary.to_csv(SUMMARY_CSV, index=False)
-    record(cid, cname, PASS,
-           f"built summary cube: {len(_summary)} months, "
-           f"{_summary['yyyymm'].iloc[0]}..{_summary['yyyymm'].iloc[-1]}")
+    record(
+        cid,
+        cname,
+        PASS,
+        f"built summary cube: {len(_summary)} months, "
+        f"{_summary['yyyymm'].iloc[0]}..{_summary['yyyymm'].iloc[-1]}",
+    )
 # Make _summary available to subsequent cells whether or not we rebuilt
 if SUMMARY_CSV.exists():
     _summary = pd.read_csv(SUMMARY_CSV)
@@ -700,11 +841,13 @@ cid, cname = "5.1", "annual global NEE/GPP/Rh"
 if "_summary" not in globals() or _summary.empty:
     record(cid, cname, INFO, "summary cube unavailable")
 else:
-    annual = _summary.groupby("year").agg({
-        "NEE_global": "sum",
-        "GPP_global": "sum",
-        "resp_global": "sum",
-    })
+    annual = _summary.groupby("year").agg(
+        {
+            "NEE_global": "sum",
+            "GPP_global": "sum",
+            "resp_global": "sum",
+        }
+    )
     # GgC/yr -> PgC/yr (1e6 GgC = 1 PgC)
     annual = annual / 1e6
     # Drop trailing partial years (e.g. the current NRT year with
@@ -713,11 +856,19 @@ else:
     annual = annual.loc[sorted(_mpy[_mpy >= 12].index)]
     problems = []
     # GPP should be roughly -100 to -150 PgC/yr (uptake = negative in our convention)
-    if not ((-200 <= annual["GPP_global"]).all() and (annual["GPP_global"] <= -50).all()):
-        problems.append(f"GPP outside [-200,-50] PgC/yr: {annual['GPP_global'].min():.1f}..{annual['GPP_global'].max():.1f}")
+    if not (
+        (-200 <= annual["GPP_global"]).all() and (annual["GPP_global"] <= -50).all()
+    ):
+        problems.append(
+            f"GPP outside [-200,-50] PgC/yr: {annual['GPP_global'].min():.1f}..{annual['GPP_global'].max():.1f}"
+        )
     # Rh should be roughly +50 to +150 PgC/yr (positive)
-    if not ((30 <= annual["resp_global"]).all() and (annual["resp_global"] <= 200).all()):
-        problems.append(f"resp outside [30,200] PgC/yr: {annual['resp_global'].min():.1f}..{annual['resp_global'].max():.1f}")
+    if not (
+        (30 <= annual["resp_global"]).all() and (annual["resp_global"] <= 200).all()
+    ):
+        problems.append(
+            f"resp outside [30,200] PgC/yr: {annual['resp_global'].min():.1f}..{annual['resp_global'].max():.1f}"
+        )
     # Print table head/tail
     print("Annual global totals (PgC/yr):")
     print(annual.head(3).to_string())
@@ -726,23 +877,36 @@ else:
     if problems:
         record(cid, cname, FAIL, "; ".join(problems))
     else:
-        record(cid, cname, PASS,
-               f"{len(annual)} complete years; GPP in [{annual['GPP_global'].min():.1f},{annual['GPP_global'].max():.1f}], "
-               f"resp in [{annual['resp_global'].min():.1f},{annual['resp_global'].max():.1f}] PgC/yr")
+        record(
+            cid,
+            cname,
+            PASS,
+            f"{len(annual)} complete years; GPP in [{annual['GPP_global'].min():.1f},{annual['GPP_global'].max():.1f}], "
+            f"resp in [{annual['resp_global'].min():.1f},{annual['resp_global'].max():.1f}] PgC/yr",
+        )
 
 # Plot the time series. Inline plot, not a check.
 import matplotlib.pyplot as plt
+
 if "_summary" in globals() and not _summary.empty:
-    annual = _summary.groupby("year").agg({
-        "NEE_global": "sum", "GPP_global": "sum", "resp_global": "sum",
-    }) / 1e6  # PgC/yr
+    annual = (
+        _summary.groupby("year").agg(
+            {
+                "NEE_global": "sum",
+                "GPP_global": "sum",
+                "resp_global": "sum",
+            }
+        )
+        / 1e6
+    )  # PgC/yr
     # Drop trailing partial years (e.g. the current NRT year with
     # <12 months); their summed totals aren't comparable to a full year.
     _mpy = _summary.groupby("year").size()
     annual = annual.loc[sorted(_mpy[_mpy >= 12].index)]
     fig, axes = plt.subplots(3, 1, figsize=(10, 8), sharex=True)
     for ax, col, ylabel in zip(
-        axes, ["GPP_global", "resp_global", "NEE_global"],
+        axes,
+        ["GPP_global", "resp_global", "NEE_global"],
         ["GPP (PgC/yr)", "resp (PgC/yr)", "NEE (PgC/yr)"],
     ):
         ax.plot(annual.index, annual[col], "o-", lw=1.2, ms=4)
@@ -766,9 +930,16 @@ cid, cname = "5.2", "YoY growth rate plausibility"
 if "_summary" not in globals() or _summary.empty:
     record(cid, cname, INFO, "summary cube unavailable")
 else:
-    annual = _summary.groupby("year").agg({
-        "NEE_global": "sum", "GPP_global": "sum", "resp_global": "sum",
-    }) / 1e6
+    annual = (
+        _summary.groupby("year").agg(
+            {
+                "NEE_global": "sum",
+                "GPP_global": "sum",
+                "resp_global": "sum",
+            }
+        )
+        / 1e6
+    )
     # Drop trailing partial years (e.g. the current NRT year with
     # <12 months); their summed totals aren't comparable to a full year.
     _mpy = _summary.groupby("year").size()
@@ -806,20 +977,31 @@ else:
     last_year = int(_summary["year"].max())
     if (_summary["year"] == last_year).sum() < 12:
         last_year -= 1  # active year incomplete
-    recent = _summary[(_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)]
+    recent = _summary[
+        (_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)
+    ]
     # Average across years per calendar month, in PgC/month (1e6 GgC = 1 PgC)
-    mclim = recent.groupby("month").agg({
-        "NEE_nh_mid":  "mean", "NEE_boreal":  "mean",
-        "NEE_trop":    "mean", "NEE_sh_mid":  "mean",
-    }) / 1e6
+    mclim = (
+        recent.groupby("month").agg(
+            {
+                "NEE_nh_mid": "mean",
+                "NEE_boreal": "mean",
+                "NEE_trop": "mean",
+                "NEE_sh_mid": "mean",
+            }
+        )
+        / 1e6
+    )
     amp = (mclim.max() - mclim.min()).to_dict()
     nh_mid_amp = amp.get("NEE_nh_mid", 0)
     boreal_amp = amp.get("NEE_boreal", 0)
-    trop_amp   = amp.get("NEE_trop", 0)
+    trop_amp = amp.get("NEE_trop", 0)
     sh_mid_amp = amp.get("NEE_sh_mid", 0)
     problems = []
     if nh_mid_amp < boreal_amp * 0.5:
-        problems.append(f"NH mid amp ({nh_mid_amp:.2f}) unexpectedly less than boreal ({boreal_amp:.2f})")
+        problems.append(
+            f"NH mid amp ({nh_mid_amp:.2f}) unexpectedly less than boreal ({boreal_amp:.2f})"
+        )
     if trop_amp > nh_mid_amp:
         problems.append(f"tropical amp ({trop_amp:.2f}) > NH mid ({nh_mid_amp:.2f})")
     # NH/SH phase: month of NEE max should differ by 5-7 months
@@ -827,9 +1009,13 @@ else:
     sh_max_m = mclim["NEE_sh_mid"].idxmax()
     phase_diff = abs(nh_max_m - sh_max_m)
     if not (4 <= phase_diff <= 8):
-        problems.append(f"NH max month {nh_max_m}, SH max month {sh_max_m}, phase diff {phase_diff} (expected 5..7)")
-    detail = (f"amp PgC/mo: nh_mid={nh_mid_amp:.2f}, boreal={boreal_amp:.2f}, "
-              f"trop={trop_amp:.2f}, sh_mid={sh_mid_amp:.2f}; phase diff {phase_diff}")
+        problems.append(
+            f"NH max month {nh_max_m}, SH max month {sh_max_m}, phase diff {phase_diff} (expected 5..7)"
+        )
+    detail = (
+        f"amp PgC/mo: nh_mid={nh_mid_amp:.2f}, boreal={boreal_amp:.2f}, "
+        f"trop={trop_amp:.2f}, sh_mid={sh_mid_amp:.2f}; phase diff {phase_diff}"
+    )
     if problems:
         record(cid, cname, FAIL, "; ".join(problems))
     else:
@@ -837,26 +1023,40 @@ else:
 
 # Plot the per-band climatological seasonal cycle for context
 import matplotlib.pyplot as plt
+
 if "_summary" in globals() and not _summary.empty:
     last_year = int(_summary["year"].max())
     if (_summary["year"] == last_year).sum() < 12:
         last_year -= 1
-    recent = _summary[(_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)]
-    mclim = recent.groupby("month").agg({
-        "NEE_nh_mid":  "mean", "NEE_boreal":  "mean",
-        "NEE_trop":    "mean", "NEE_sh_mid":  "mean",
-    }) / 1e6
+    recent = _summary[
+        (_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)
+    ]
+    mclim = (
+        recent.groupby("month").agg(
+            {
+                "NEE_nh_mid": "mean",
+                "NEE_boreal": "mean",
+                "NEE_trop": "mean",
+                "NEE_sh_mid": "mean",
+            }
+        )
+        / 1e6
+    )
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    for col, label in [("NEE_boreal", "Boreal (>50°N)"),
-                       ("NEE_nh_mid", "NH mid (0..50°N)"),
-                       ("NEE_trop",   "Tropics (|lat|<23.5°)"),
-                       ("NEE_sh_mid", "SH mid (-50..0°)")]:
+    for col, label in [
+        ("NEE_boreal", "Boreal (>50°N)"),
+        ("NEE_nh_mid", "NH mid (0..50°N)"),
+        ("NEE_trop", "Tropics (|lat|<23.5°)"),
+        ("NEE_sh_mid", "SH mid (-50..0°)"),
+    ]:
         ax.plot(mclim.index, mclim[col], "o-", lw=1.2, ms=4, label=label)
     ax.axhline(0, color="grey", lw=0.5)
     ax.set_xlabel("Month")
     ax.set_ylabel("NEE (PgC/month)")
     ax.set_xticks(range(1, 13))
-    ax.set_title(f"NEE seasonal cycle by band ({last_year-4}..{last_year} climatology)")
+    ax.set_title(
+        f"NEE seasonal cycle by band ({last_year - 4}..{last_year} climatology)"
+    )
     ax.legend(loc="best")
     ax.grid(alpha=0.3)
     plt.show()
@@ -894,13 +1094,18 @@ for ymm in sample:
         ds1 = xr.open_dataset(v1_p)
         n2 = ds2["NEE"].mean(dim="time").values
         n1 = ds1["NEE"].mean(dim="time").values
-        mask = np.isfinite(n2) & np.isfinite(n1) & ((np.abs(n2) > 1e-15) | (np.abs(n1) > 1e-15))
+        mask = (
+            np.isfinite(n2)
+            & np.isfinite(n1)
+            & ((np.abs(n2) > 1e-15) | (np.abs(n1) > 1e-15))
+        )
         if mask.sum() < 100:
             rows.append((ymm, "too few cells", float("nan")))
         else:
             r = float(np.corrcoef(n2[mask], n1[mask])[0, 1])
             rows.append((ymm, "ok", r))
-        ds2.close(); ds1.close()
+        ds2.close()
+        ds1.close()
     except Exception as e:
         rows.append((ymm, f"error: {e}", float("nan")))
 detail_strs = [f"{ymm}: r={r:.4f}" for ymm, st, r in rows if st == "ok"]
@@ -908,10 +1113,16 @@ if not detail_strs:
     record(cid, cname, INFO, f"no v1↔v2 overlap available: {rows}")
 else:
     # FAIL if any interior month r < 0.95; WARN if right-edge < 0.85
-    bad = [s for ymm, st, r in rows if st == "ok"
-           for s in [f"{ymm} r={r:.3f}"] if r < 0.85]
-    warn = [s for ymm, st, r in rows if st == "ok"
-            for s in [f"{ymm} r={r:.3f}"] if 0.85 <= r < 0.95 and ymm not in ("202412",)]
+    bad = [
+        s for ymm, st, r in rows if st == "ok" for s in [f"{ymm} r={r:.3f}"] if r < 0.85
+    ]
+    warn = [
+        s
+        for ymm, st, r in rows
+        if st == "ok"
+        for s in [f"{ymm} r={r:.3f}"]
+        if 0.85 <= r < 0.95 and ymm not in ("202412",)
+    ]
     if bad:
         record(cid, cname, FAIL, "; ".join(detail_strs) + " | low r: " + "; ".join(bad))
     elif warn:
@@ -933,13 +1144,16 @@ else:
 cid, cname = "6.2", "right-edge differs more than interior"
 V1_ERA5 = WORK_DIR.parent / "MiCASA_v1" / "ERA5"
 interior = ["201007", "201507", "202007"]
-edge     = ["202410", "202411", "202412"]
+edge = ["202410", "202411", "202412"]
+
+
 def rms_diff(ymm_list):
     out = []
     for ymm in ymm_list:
         v2_p = ERA5_DIR / f"fluxes_{ymm}.nc"
         v1_p = V1_ERA5 / f"fluxes_{ymm}.nc"
-        if not v2_p.exists() or not v1_p.exists(): continue
+        if not v2_p.exists() or not v1_p.exists():
+            continue
         try:
             ds2 = xr.open_dataset(v2_p)
             ds1 = xr.open_dataset(v1_p)
@@ -953,26 +1167,35 @@ def rms_diff(ymm_list):
             # PAD_RIGHT signal we want to isolate lives in non-polar
             # latitudes anyway.
             lat = ds2["latitude"].values
-            lat_mask = (np.abs(lat) <= 60)
+            lat_mask = np.abs(lat) <= 60
             lat_mask_2d = np.broadcast_to(lat_mask[:, None], n2.shape)
             mask = np.isfinite(n2) & np.isfinite(n1) & lat_mask_2d
-            rms = float(np.sqrt(np.nanmean((n2[mask] - n1[mask])**2)))
+            rms = float(np.sqrt(np.nanmean((n2[mask] - n1[mask]) ** 2)))
             out.append((ymm, rms))
-            ds2.close(); ds1.close()
+            ds2.close()
+            ds1.close()
         except Exception:
             continue
     return out
-int_rms  = rms_diff(interior)
+
+
+int_rms = rms_diff(interior)
 edge_rms = rms_diff(edge)
 if not int_rms or not edge_rms:
-    record(cid, cname, INFO,
-           f"insufficient v1 overlap (interior={len(int_rms)}, edge={len(edge_rms)})")
+    record(
+        cid,
+        cname,
+        INFO,
+        f"insufficient v1 overlap (interior={len(int_rms)}, edge={len(edge_rms)})",
+    )
 else:
-    int_med  = float(np.median([r for _, r in int_rms]))
+    int_med = float(np.median([r for _, r in int_rms]))
     edge_med = float(np.median([r for _, r in edge_rms]))
     ratio = edge_med / max(int_med, 1e-30)
-    detail = (f"interior median RMS={int_med:.3e}, edge median RMS={edge_med:.3e}, "
-              f"edge/interior = {ratio:.2f}")
+    detail = (
+        f"interior median RMS={int_med:.3e}, edge median RMS={edge_med:.3e}, "
+        f"edge/interior = {ratio:.2f}"
+    )
     # Post-polar-night-clip thresholds. The clip (added 2026-04 in v2)
     # zeros GPP at any cell-hour where ssrd=0, which contaminates
     # interior months too — so the v1 vs v2 RMS diff at non-polar
@@ -987,8 +1210,12 @@ else:
     # "edge differs more than interior" is no longer an invariant --
     # the ratio is reported for inspection, not graded. The v2-vs-v1
     # sanity invariant lives in Check 6.1.
-    record(cid, cname, INFO,
-           f"{detail} (diagnostic; PAD_RIGHT premise obsolete under PCHIP)")
+    record(
+        cid,
+        cname,
+        INFO,
+        f"{detail} (diagnostic; PAD_RIGHT premise obsolete under PCHIP)",
+    )
 
 # ======================================================================
 # ## Section 7 — Spatial Sanity
@@ -1011,19 +1238,27 @@ else:
     # with non-zero NPP at any month is land.
     try:
         ds_m = xr.open_dataset(MONTHLY_FILE)
-        land_mask = (np.abs(ds_m["NPP"]).max(dim="time").values > 1e-15)
+        land_mask = np.abs(ds_m["NPP"]).max(dim="time").values > 1e-15
         ds_m.close()
-        ds_h = xr.open_dataset(files[len(files)//2])
+        ds_h = xr.open_dataset(files[len(files) // 2])
         nee_mn = ds_h["NEE"].mean(dim="time").values
         ocean_nee = nee_mn[~land_mask]
         ocean_max = float(np.nanmax(np.abs(ocean_nee))) if ocean_nee.size else 0.0
         ds_h.close()
         if ocean_max > 1e-12:
-            record(cid, cname, FAIL,
-                   f"max |NEE| over ocean cells = {ocean_max:.3e} mol m-2 s-1 (expected 0)")
+            record(
+                cid,
+                cname,
+                FAIL,
+                f"max |NEE| over ocean cells = {ocean_max:.3e} mol m-2 s-1 (expected 0)",
+            )
         else:
-            record(cid, cname, PASS,
-                   f"ocean cells exactly zero (max |NEE|={ocean_max:.1e})")
+            record(
+                cid,
+                cname,
+                PASS,
+                f"ocean cells exactly zero (max |NEE|={ocean_max:.1e})",
+            )
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
 
@@ -1041,17 +1276,19 @@ if not files:
     record(cid, cname, INFO, "no fluxes_*.nc")
 else:
     try:
-        ds = xr.open_dataset(files[len(files)//2])
+        ds = xr.open_dataset(files[len(files) // 2])
         lat = ds.latitude.values
         nee_mn = np.abs(ds["NEE"].mean(dim="time").values)
         ant_mask = lat < -65
         trop_mask = (lat > -23.5) & (lat < 23.5)
-        ant_max  = float(np.nanmax(nee_mn[ant_mask]))
+        ant_max = float(np.nanmax(nee_mn[ant_mask]))
         trop_max = float(np.nanmax(nee_mn[trop_mask]))
         ds.close()
         ratio = ant_max / max(trop_max, 1e-30)
-        detail = (f"max |NEE| Antarctic={ant_max:.3e}, tropical={trop_max:.3e}, "
-                  f"ratio={ratio:.3f}")
+        detail = (
+            f"max |NEE| Antarctic={ant_max:.3e}, tropical={trop_max:.3e}, "
+            f"ratio={ratio:.3f}"
+        )
         if ratio > 0.1:
             record(cid, cname, FAIL, detail + " (Antarctic > 10% of tropics)")
         elif ratio > 0.01:
@@ -1107,13 +1344,21 @@ else:
     annual = _summary.groupby("year")["NEE_global"].sum() / 1e6  # PgC/yr
     problems = [(int(y), float(v)) for y, v in annual.items() if abs(v) > 10]
     if problems:
-        record(cid, cname, FAIL,
-               f"NEE outside ±10 PgC/yr: " +
-               "; ".join([f"{y}={v:.2f}" for y, v in problems[:5]]))
+        record(
+            cid,
+            cname,
+            FAIL,
+            f"NEE outside ±10 PgC/yr: "
+            + "; ".join([f"{y}={v:.2f}" for y, v in problems[:5]]),
+        )
     else:
-        record(cid, cname, PASS,
-               f"all {len(annual)} years' NEE within ±10 PgC/yr; "
-               f"range [{annual.min():.2f}, {annual.max():.2f}]")
+        record(
+            cid,
+            cname,
+            PASS,
+            f"all {len(annual)} years' NEE within ±10 PgC/yr; "
+            f"range [{annual.min():.2f}, {annual.max():.2f}]",
+        )
 
 # ======================================================================
 # ## Section 8 — Seasonal & Temporal
@@ -1141,13 +1386,15 @@ else:
         month_arr = s.reset_index()["month"].values
         diffs = np.abs(np.diff(nee))
         from_dec_mask = month_arr[:-1] == 12  # diff i is from month i to i+1
-        other_diffs   = diffs[~from_dec_mask]
-        dec_diffs     = diffs[from_dec_mask]
+        other_diffs = diffs[~from_dec_mask]
+        dec_diffs = diffs[from_dec_mask]
         other_med = float(np.median(other_diffs)) if other_diffs.size else 0.0
-        dec_med   = float(np.median(dec_diffs))   if dec_diffs.size   else 0.0
+        dec_med = float(np.median(dec_diffs)) if dec_diffs.size else 0.0
         ratio = dec_med / max(other_med, 1e-30)
-        detail = (f"|Dec->Jan| median={dec_med:.3e}, "
-                  f"other |month->next| median={other_med:.3e}, ratio={ratio:.2f}")
+        detail = (
+            f"|Dec->Jan| median={dec_med:.3e}, "
+            f"other |month->next| median={other_med:.3e}, ratio={ratio:.2f}"
+        )
         if ratio > 3.0:
             record(cid, cname, FAIL, detail + " (Dec->Jan jumps much larger)")
         elif ratio > 1.5:
@@ -1171,16 +1418,18 @@ else:
     last_year = int(_summary["year"].max())
     if (_summary["year"] == last_year).sum() < 12:
         last_year -= 1
-    recent = _summary[(_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)]
+    recent = _summary[
+        (_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)
+    ]
     if len(recent) < 60:
         record(cid, cname, INFO, "fewer than 5 full years available")
     else:
         grp = recent.groupby("month")["NEE_global"]
         mean_m = grp.mean()
-        std_m  = grp.std()
+        std_m = grp.std()
         cov = (std_m / mean_m.abs().replace(0, np.nan)).abs()
         max_cov = float(cov.max())
-        detail = f"max |CoV| across calendar months = {max_cov:.2f} (window {last_year-4}..{last_year})"
+        detail = f"max |CoV| across calendar months = {max_cov:.2f} (window {last_year - 4}..{last_year})"
         if max_cov > 1.0:
             record(cid, cname, FAIL, detail)
         elif max_cov > 0.5:
@@ -1203,8 +1452,10 @@ else:
     last_year = int(_summary["year"].max())
     if (_summary["year"] == last_year).sum() < 12:
         last_year -= 1
-    recent = _summary[(_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)]
-    polar_amp  = float(recent["NEE_polar_n"].max() - recent["NEE_polar_n"].min())
+    recent = _summary[
+        (_summary["year"] >= last_year - 4) & (_summary["year"] <= last_year)
+    ]
+    polar_amp = float(recent["NEE_polar_n"].max() - recent["NEE_polar_n"].min())
     boreal_amp = float(recent["NEE_boreal"].max() - recent["NEE_boreal"].min())
     ratio = polar_amp / max(abs(boreal_amp), 1e-30)
     detail = f"polar amp / boreal amp = {ratio:.3f}"
@@ -1267,9 +1518,11 @@ cid, cname = "9.1", "vNRT->v1 symlink integrity"
 dangling = []
 n_links = 0
 for d in (DAILY_DIR, WORK_DIR / "monthly_1x1"):
-    if not d.exists() or not d.is_dir(): continue
+    if not d.exists() or not d.is_dir():
+        continue
     for p in d.iterdir():
-        if not p.is_symlink(): continue
+        if not p.is_symlink():
+            continue
         n_links += 1
         try:
             resolved = p.resolve(strict=True)
@@ -1282,8 +1535,12 @@ for d in (DAILY_DIR, WORK_DIR / "monthly_1x1"):
 if n_links == 0:
     record(cid, cname, INFO, "no symlinks found in daily_1x1/ or monthly_1x1/")
 elif dangling:
-    record(cid, cname, FAIL, f"{len(dangling)} dangling of {n_links} symlinks: " +
-           "; ".join(dangling[:5]))
+    record(
+        cid,
+        cname,
+        FAIL,
+        f"{len(dangling)} dangling of {n_links} symlinks: " + "; ".join(dangling[:5]),
+    )
 else:
     record(cid, cname, PASS, f"all {n_links} symlinks resolve cleanly")
 
@@ -1304,6 +1561,7 @@ else:
 
 cid, cname = "9.2", "raw .nc4 SHA-256 audit (1% sample)"
 import random, hashlib
+
 portal = WORK_DIR / "portal.nccs.nasa.gov"
 if not portal.exists():
     record(cid, cname, INFO, "portal.nccs.nasa.gov dir not present")
@@ -1318,6 +1576,7 @@ else:
 
         # Cache the parsed manifests by directory to avoid re-reading them.
         manifest_cache = {}
+
         def manifest_for(nc4_path):
             d = nc4_path.parent
             if d in manifest_cache:
@@ -1347,23 +1606,41 @@ else:
                     h.update(chunk)
             actual = h.hexdigest().lower()
             if expected != actual:
-                mismatches.append(f"{p.name}: expected {expected[:8]}.. got {actual[:8]}..")
+                mismatches.append(
+                    f"{p.name}: expected {expected[:8]}.. got {actual[:8]}.."
+                )
             else:
                 verified += 1
         if mismatches:
-            record(cid, cname, FAIL,
-                   f"{len(mismatches)} of {n_sample} sampled mismatched: " +
-                   "; ".join(mismatches[:3]))
+            record(
+                cid,
+                cname,
+                FAIL,
+                f"{len(mismatches)} of {n_sample} sampled mismatched: "
+                + "; ".join(mismatches[:3]),
+            )
         elif no_record == n_sample:
-            record(cid, cname, WARN,
-                   f"{n_sample} sampled, none had a sha256.txt record (manifests missing?)")
+            record(
+                cid,
+                cname,
+                WARN,
+                f"{n_sample} sampled, none had a sha256.txt record (manifests missing?)",
+            )
         elif no_record:
-            record(cid, cname, WARN,
-                   f"{verified}/{n_sample} verified; {no_record} files lacked a sha256.txt record")
+            record(
+                cid,
+                cname,
+                WARN,
+                f"{verified}/{n_sample} verified; {no_record} files lacked a sha256.txt record",
+            )
         else:
-            record(cid, cname, PASS,
-                   f"{verified}/{n_sample} sampled .nc4 hash-verified across "
-                   f"{len(manifest_cache)} dirs")
+            record(
+                cid,
+                cname,
+                PASS,
+                f"{verified}/{n_sample} sampled .nc4 hash-verified across "
+                f"{len(manifest_cache)} dirs",
+            )
 
 # ======================================================================
 # ## Section 10 — NRT clim-fill / provisional-status consistency
@@ -1380,9 +1657,8 @@ else:
 # ======================================================================
 
 cid, cname = "10.1", "provisional/provenance coherence"
-candidates = (
-    sorted(ERA5_DIR.glob("fluxes_*.nc")) +
-    sorted((WORK_DIR / "monthly_1x1").glob("MiCASA_v1_flux_x360_y180_monthly_*.nc"))
+candidates = sorted(ERA5_DIR.glob("fluxes_*.nc")) + sorted(
+    (WORK_DIR / "monthly_1x1").glob("MiCASA_v1_flux_x360_y180_monthly_*.nc")
 )
 incoherent = []
 n_provisional = 0
@@ -1393,13 +1669,15 @@ for f in candidates:
         attrs = {k.lower(): str(v) for k, v in ds.attrs.items()}
         ds.close()
         status = attrs.get("status", "")
-        has_partial   = "meteo_partial" in attrs
+        has_partial = "meteo_partial" in attrs
         has_provenance = "provenance" in attrs and len(attrs["provenance"]) > 10
-        is_provisional = (status.lower() == "provisional")
+        is_provisional = status.lower() == "provisional"
         if is_provisional:
             n_provisional += 1
             if not (has_partial or has_provenance):
-                incoherent.append(f"{f.name}: status=provisional but no meteo_partial/provenance attr")
+                incoherent.append(
+                    f"{f.name}: status=provisional but no meteo_partial/provenance attr"
+                )
         if has_provenance and "climatology" in attrs.get("provenance", "").lower():
             n_clim_filled += 1
             if not is_provisional:
@@ -1409,13 +1687,20 @@ for f in candidates:
 if not candidates:
     record(cid, cname, INFO, "no monthly/fluxes files to audit yet")
 elif incoherent:
-    record(cid, cname, FAIL,
-           f"{len(incoherent)} of {len(candidates)} files: " +
-           "; ".join(incoherent[:4]))
+    record(
+        cid,
+        cname,
+        FAIL,
+        f"{len(incoherent)} of {len(candidates)} files: " + "; ".join(incoherent[:4]),
+    )
 else:
-    record(cid, cname, PASS,
-           f"{len(candidates)} files audited; "
-           f"{n_provisional} provisional, {n_clim_filled} clim-filled, all coherent")
+    record(
+        cid,
+        cname,
+        PASS,
+        f"{len(candidates)} files audited; "
+        f"{n_provisional} provisional, {n_clim_filled} clim-filled, all coherent",
+    )
 
 # ======================================================================
 # ## Section 11 — Pipeline Health
@@ -1443,14 +1728,16 @@ else:
     # Only scan recent logs -- old experiment / superseded-run logs
     # accumulate in jobs/ and would otherwise flag forever.
     import time
+
     max_age_days = float(os.environ.get("MICASA_VERIFY_LOG_AGE_DAYS", "14"))
     cutoff = time.time() - max_age_days * 86400.0
     # Exclude verify_v2's own logs: a verify log quotes "Execution
     # halted" / "[FAIL]" strings from the logs IT scanned, so
     # scanning verify logs is self-referential. Match "verify" ANYWHERE in
     # the name (e.g. v2-reverify, verify-v2-prod), not just as a prefix.
-    all_logs = [L for L in sorted(JOBS_DIR.glob("*.o*"))
-                if "verify" not in L.name.lower()]
+    all_logs = [
+        L for L in sorted(JOBS_DIR.glob("*.o*")) if "verify" not in L.name.lower()
+    ]
     logs = [L for L in all_logs if L.stat().st_mtime >= cutoff]
     n_skipped_old = len(all_logs) - len(logs)
     # Patterns to flag, and known-OK lines to skip
@@ -1473,30 +1760,46 @@ else:
         n_logs += 1
         try:
             txt = L.read_text(errors="ignore")
-            hits = [m.group(0) for m in flag_pat.finditer(txt)
-                    if not skip_pat.search(m.group(0))]
+            hits = [
+                m.group(0)
+                for m in flag_pat.finditer(txt)
+                if not skip_pat.search(m.group(0))
+            ]
             if not hits:
                 n_clean += 1
             else:
-                problems.append(f"{L.name}: {len(hits)} unexpected line(s); first: {hits[0][:120]}")
+                problems.append(
+                    f"{L.name}: {len(hits)} unexpected line(s); first: {hits[0][:120]}"
+                )
         except Exception as e:
             problems.append(f"{L.name}: {e}")
     age_note = f"last {max_age_days:.0f}d"
     if n_logs == 0:
-        record(cid, cname, INFO,
-               f"no job logs within {age_note} ({n_skipped_old} older logs skipped)")
+        record(
+            cid,
+            cname,
+            INFO,
+            f"no job logs within {age_note} ({n_skipped_old} older logs skipped)",
+        )
     elif problems:
         # WARN if a small fraction; FAIL if many
         frac_bad = (n_logs - n_clean) / max(n_logs, 1)
         status = FAIL if frac_bad > 0.2 else WARN
-        record(cid, cname, status,
-               f"{n_logs - n_clean} of {n_logs} logs ({age_note}) flagged "
-               f"({n_skipped_old} older skipped). First few: " +
-               "; ".join(problems[:3]))
+        record(
+            cid,
+            cname,
+            status,
+            f"{n_logs - n_clean} of {n_logs} logs ({age_note}) flagged "
+            f"({n_skipped_old} older skipped). First few: " + "; ".join(problems[:3]),
+        )
     else:
-        record(cid, cname, PASS,
-               f"all {n_logs} logs ({age_note}) clean of unexpected "
-               f"ERROR / Halted / Traceback ({n_skipped_old} older skipped)")
+        record(
+            cid,
+            cname,
+            PASS,
+            f"all {n_logs} logs ({age_note}) clean of unexpected "
+            f"ERROR / Halted / Traceback ({n_skipped_old} older skipped)",
+        )
 
 # ======================================================================
 # ### Check 11.2 — PIQS tail-coefficient stability
@@ -1524,16 +1827,25 @@ elif not helper.exists():
     record(cid, cname, INFO, f"helper {helper.name} not in tree -- skipping")
 else:
     try:
-        r = subprocess.run(["Rscript", str(helper), str(out_json)],
-                           cwd=WORK_DIR, capture_output=True, text=True, timeout=300)
+        r = subprocess.run(
+            ["Rscript", str(helper), str(out_json)],
+            cwd=WORK_DIR,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
         if r.returncode != 0:
             record(cid, cname, FAIL, f"helper failed: {r.stderr[-300:]}")
         else:
             _tail = json.loads(out_json.read_text())
             if _tail.get("status") == "snapshot_established":
-                record(cid, cname, INFO,
-                       f"baseline snapshot taken (no prior fit.piqs.rda.prev to compare); "
-                       f"saved to {_tail.get('snapshot_path')}")
+                record(
+                    cid,
+                    cname,
+                    INFO,
+                    f"baseline snapshot taken (no prior fit.piqs.rda.prev to compare); "
+                    f"saved to {_tail.get('snapshot_path')}",
+                )
             else:
                 # The MEDIAN relative diff is the meaningful metric here:
                 # MAX explodes at cells where the prior coef is near zero
@@ -1547,15 +1859,23 @@ else:
                 max_rel_g = float(_tail.get("max_rel_diff_gpp", 0))
                 max_rel_r = float(_tail.get("max_rel_diff_rtot", 0))
                 n_segments = int(_tail.get("n_segments_compared", 0))
-                detail = (f"compared last 3 months across {n_segments} cells; "
-                          f"median|delta/coef| GPP={med_rel_g:.2e}, "
-                          f"Rtot={med_rel_r:.2e} (max GPP={max_rel_g:.1e}, "
-                          f"Rtot={max_rel_r:.1e}); "
-                          f"snapshot {_tail.get('snapshot_age_hours', 0):.1f}h old")
+                detail = (
+                    f"compared last 3 months across {n_segments} cells; "
+                    f"median|delta/coef| GPP={med_rel_g:.2e}, "
+                    f"Rtot={med_rel_r:.2e} (max GPP={max_rel_g:.1e}, "
+                    f"Rtot={max_rel_r:.1e}); "
+                    f"snapshot {_tail.get('snapshot_age_hours', 0):.1f}h old"
+                )
                 if max(med_rel_g, med_rel_r) < 0.05:
                     record(cid, cname, PASS, detail)
                 elif max(med_rel_g, med_rel_r) < 0.20:
-                    record(cid, cname, WARN, detail + " (>5% median; ok for input swap, surprising for NRT append)")
+                    record(
+                        cid,
+                        cname,
+                        WARN,
+                        detail
+                        + " (>5% median; ok for input swap, surprising for NRT append)",
+                    )
                 else:
                     record(cid, cname, FAIL, detail + " (>20% median; investigate)")
     except Exception as e:
@@ -1602,12 +1922,14 @@ else:
 # ======================================================================
 
 cid, cname = "12.1", "leap-year Feb 29 hour count"
-leap_years = [y for y in range(2001, 2027)
-              if (y % 4 == 0 and y % 100 != 0) or (y % 400 == 0)]
+leap_years = [
+    y for y in range(2001, 2027) if (y % 4 == 0 and y % 100 != 0) or (y % 400 == 0)
+]
 problems, oks = [], []
 for y in leap_years:
     f = ERA5_DIR / f"fluxes_{y:04d}02.nc"
-    if not f.exists(): continue
+    if not f.exists():
+        continue
     try:
         ds = xr.open_dataset(f)
         n = ds.sizes.get("time", 0)
@@ -1653,8 +1975,12 @@ else:
         gpp_polar_clean = np.nan_to_num(gpp_polar, nan=0.0)
         n_nonzero = int((np.abs(gpp_polar_clean) > 1e-15).sum())
         if n_nonzero == 0:
-            record(cid, cname, PASS,
-                   f"{f.name}: all polar-night NH GPP cells (>75N) are 0 or NaN")
+            record(
+                cid,
+                cname,
+                PASS,
+                f"{f.name}: all polar-night NH GPP cells (>75N) are 0 or NaN",
+            )
         else:
             # Some non-zero in polar night is suspicious
             max_abs = float(np.max(np.abs(gpp_polar_clean)))
@@ -1669,7 +1995,9 @@ else:
             if max_abs < 1e-12:
                 record(cid, cname, PASS, detail + " (within FP noise)")
             elif max_abs < 1e-7:
-                record(cid, cname, WARN, detail + " (small PIQS-extrapolation residual)")
+                record(
+                    cid, cname, WARN, detail + " (small PIQS-extrapolation residual)"
+                )
             else:
                 record(cid, cname, FAIL, detail)
     except Exception as e:
@@ -1704,8 +2032,9 @@ else:
         # both pandas variants (utcfromtimestamp may or may not be
         # tz-aware depending on version).
         t_naive = pd.Timestamp.utcfromtimestamp(FIT_RDA.stat().st_mtime)
-        file_mtime_utc = (t_naive.tz_convert("UTC") if t_naive.tzinfo
-                          else t_naive.tz_localize("UTC"))
+        file_mtime_utc = (
+            t_naive.tz_convert("UTC") if t_naive.tzinfo else t_naive.tz_localize("UTC")
+        )
         try:
             meta_time = pd.Timestamp(written_at_str)
             if meta_time.tzinfo is None:
@@ -1714,15 +2043,31 @@ else:
                 meta_time = meta_time.tz_convert("UTC")
             drift_s = abs((meta_time - file_mtime_utc).total_seconds())
             if drift_s < 60:
-                record(cid, cname, PASS,
-                       f"mtime {file_mtime_utc.strftime('%Y-%m-%d %H:%M')} UTC vs metadata "
-                       f"{meta_time.strftime('%Y-%m-%d %H:%M')} UTC; drift {drift_s:.0f}s")
+                record(
+                    cid,
+                    cname,
+                    PASS,
+                    f"mtime {file_mtime_utc.strftime('%Y-%m-%d %H:%M')} UTC vs metadata "
+                    f"{meta_time.strftime('%Y-%m-%d %H:%M')} UTC; drift {drift_s:.0f}s",
+                )
             elif drift_s < 3600:
-                record(cid, cname, WARN, f"drift {drift_s:.0f}s between mtime and metadata")
+                record(
+                    cid, cname, WARN, f"drift {drift_s:.0f}s between mtime and metadata"
+                )
             else:
-                record(cid, cname, FAIL, f"drift {drift_s:.0f}s -- .rda may be stale or copy-replaced")
+                record(
+                    cid,
+                    cname,
+                    FAIL,
+                    f"drift {drift_s:.0f}s -- .rda may be stale or copy-replaced",
+                )
         except Exception as e:
-            record(cid, cname, WARN, f"could not parse metadata time '{written_at_str}': {e}")
+            record(
+                cid,
+                cname,
+                WARN,
+                f"could not parse metadata time '{written_at_str}': {e}",
+            )
 
 # ======================================================================
 # ### Check 13.2 — Spatial autocorrelation (lag-1 Pearson per row/col)
@@ -1739,7 +2084,7 @@ if not files:
     record(cid, cname, INFO, "no fluxes files")
 else:
     # Sample 3 months at different parts of the record
-    sample_files = [files[0], files[len(files)//2], files[-1]]
+    sample_files = [files[0], files[len(files) // 2], files[-1]]
     rs = []
     for f in sample_files:
         try:
@@ -1796,13 +2141,13 @@ try:
     ds = xr.open_dataset(MONTHLY_FILE)
     # 1° grid: longitude=-179.5..179.5, latitude=-89.5..89.5
     lon_idx = int(np.argmin(np.abs(ds.longitude.values - (-60.0))))
-    lat_idx = int(np.argmin(np.abs(ds.latitude.values  - (-3.0))))
+    lat_idx = int(np.argmin(np.abs(ds.latitude.values - (-3.0))))
     npp = ds["NPP"].isel(longitude=lon_idx, latitude=lat_idx).values
-    rh  = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
-    nee = -npp + rh   # gC m-2 s-1, positive = source
+    rh = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
+    nee = -npp + rh  # gC m-2 s-1, positive = source
     ds.close()
     amplitude = float(nee.max() - nee.min())
-    mean_nee  = float(nee.mean())
+    mean_nee = float(nee.mean())
     # 1° gridcell at (-60°W, -3°N) covers Amazon channel + cleared
     # land + secondary forest -- not pristine evergreen. Realistic
     # amplitudes for such mixed cells are ~1-5e-5 gC m-2 s-1
@@ -1810,8 +2155,12 @@ try:
     # SOURCE (positive); amplitude is informational only.
     problems = []
     if mean_nee > 5e-7:
-        problems.append(f"mean NEE {mean_nee:.2e} unexpectedly positive (large net source)")
-    detail = f"Manaus (1deg cell): mean_nee={mean_nee:.2e}, amp={amplitude:.2e} gC m-2 s-1"
+        problems.append(
+            f"mean NEE {mean_nee:.2e} unexpectedly positive (large net source)"
+        )
+    detail = (
+        f"Manaus (1deg cell): mean_nee={mean_nee:.2e}, amp={amplitude:.2e} gC m-2 s-1"
+    )
     if problems:
         record(cid, cname, FAIL, detail + " | " + "; ".join(problems))
     else:
@@ -1831,9 +2180,9 @@ cid, cname = "14.2", "Hyytiala (boreal forest) NEE pattern"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     lon_idx = int(np.argmin(np.abs(ds.longitude.values - 24.0)))
-    lat_idx = int(np.argmin(np.abs(ds.latitude.values  - 61.0)))
+    lat_idx = int(np.argmin(np.abs(ds.latitude.values - 61.0)))
     npp = ds["NPP"].isel(longitude=lon_idx, latitude=lat_idx).values
-    rh  = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
+    rh = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
     nee = -npp + rh
     time = pd.to_datetime(ds.time.values)
     ds.close()
@@ -1846,11 +2195,14 @@ try:
     amplitude = float(clim.max() - clim.min())
     ok_summer_uptake = min_month in (5, 6, 7, 8, 9)
     ok_winter_source = max_month in (11, 12, 1, 2, 3, 4)
-    ok_amplitude     = amplitude > 5e-7   # large amplitude expected
+    ok_amplitude = amplitude > 5e-7  # large amplitude expected
     problems = []
-    if not ok_summer_uptake: problems.append(f"min month {min_month} (expected 5-9)")
-    if not ok_winter_source: problems.append(f"max month {max_month} (expected 11-4)")
-    if not ok_amplitude:     problems.append(f"amp {amplitude:.2e} small for boreal")
+    if not ok_summer_uptake:
+        problems.append(f"min month {min_month} (expected 5-9)")
+    if not ok_winter_source:
+        problems.append(f"max month {max_month} (expected 11-4)")
+    if not ok_amplitude:
+        problems.append(f"amp {amplitude:.2e} small for boreal")
     detail = f"Hyytiala: min={min_month}, max={max_month}, amp={amplitude:.2e}"
     if problems:
         record(cid, cname, FAIL, detail + " | " + "; ".join(problems))
@@ -1870,9 +2222,9 @@ cid, cname = "14.3", "Sahel savanna NEE pattern"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     lon_idx = int(np.argmin(np.abs(ds.longitude.values - 20.0)))
-    lat_idx = int(np.argmin(np.abs(ds.latitude.values  - 13.0)))
+    lat_idx = int(np.argmin(np.abs(ds.latitude.values - 13.0)))
     npp = ds["NPP"].isel(longitude=lon_idx, latitude=lat_idx).values
-    rh  = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
+    rh = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
     nee = -npp + rh
     time = pd.to_datetime(ds.time.values)
     ds.close()
@@ -1908,7 +2260,7 @@ cid, cname = "15.1", "global annual NEE linear trend"
 if "_summary" not in globals() or _summary.empty:
     record(cid, cname, INFO, "summary cube unavailable")
 else:
-    annual = (_summary.groupby("year")["NEE_global"].sum() / 1e6)  # PgC/yr
+    annual = _summary.groupby("year")["NEE_global"].sum() / 1e6  # PgC/yr
     # Drop the active (incomplete) year if its month-count is < 12
     max_year = int(_summary["year"].max())
     n_months_in_max = (_summary["year"] == max_year).sum()
@@ -1920,14 +2272,21 @@ else:
         yrs = annual.index.values.astype(float)
         vals = annual.values
         slope, intercept = np.polyfit(yrs, vals, 1)
-        detail = (f"{int(yrs.min())}..{int(yrs.max())}, "
-                  f"slope={slope:+.4f} PgC/yr per year, "
-                  f"mean NEE={vals.mean():+.2f} PgC/yr")
+        detail = (
+            f"{int(yrs.min())}..{int(yrs.max())}, "
+            f"slope={slope:+.4f} PgC/yr per year, "
+            f"mean NEE={vals.mean():+.2f} PgC/yr"
+        )
         # Plausible: slope within ±0.5 PgC/yr/yr (literature ~ -0.05 to -0.15)
         if abs(slope) > 0.5:
             record(cid, cname, FAIL, detail + " (|slope| > 0.5 implausible)")
         elif slope > 0.1:
-            record(cid, cname, WARN, detail + " (positive slope; expected slightly negative)")
+            record(
+                cid,
+                cname,
+                WARN,
+                detail + " (positive slope; expected slightly negative)",
+            )
         else:
             record(cid, cname, PASS, detail)
 
@@ -1947,15 +2306,22 @@ if "_summary" not in globals() or _summary.empty:
     record(cid, cname, INFO, "summary cube unavailable")
 else:
     annual = _summary.groupby("year")["NEE_trop"].sum() / 1e6  # PgC/yr
-    if not all(y in annual.index for y in [2010,2011,2012,2013,2014,2015,2016,2017,2018,2019]):
+    if not all(
+        y in annual.index
+        for y in [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019]
+    ):
         record(cid, cname, INFO, "missing required years 2010..2019")
     else:
         elnino = float(annual.loc[[2015, 2016]].mean())
-        baseline = float(annual.loc[[2010, 2011, 2012, 2013, 2014, 2017, 2018, 2019]].mean())
+        baseline = float(
+            annual.loc[[2010, 2011, 2012, 2013, 2014, 2017, 2018, 2019]].mean()
+        )
         anomaly = elnino - baseline
-        detail = (f"tropical NEE 2015-16 mean={elnino:+.3f}, "
-                  f"baseline (2010-14, 2017-19)={baseline:+.3f}, "
-                  f"anomaly={anomaly:+.3f} PgC/yr")
+        detail = (
+            f"tropical NEE 2015-16 mean={elnino:+.3f}, "
+            f"baseline (2010-14, 2017-19)={baseline:+.3f}, "
+            f"anomaly={anomaly:+.3f} PgC/yr"
+        )
         # Expect anomaly > 0 (less uptake in El Nino) by at least ~0.1 PgC/yr
         if anomaly > 0.1:
             record(cid, cname, PASS, detail + " (more positive in El Nino, OK)")
@@ -1987,8 +2353,10 @@ else:
         n2019, n2020, n2021 = (float(annual[y]) for y in (2019, 2020, 2021))
         neighbours = (n2019 + n2021) / 2
         anomaly = n2020 - neighbours
-        detail = (f"NEE 2019={n2019:+.3f}, 2020={n2020:+.3f}, 2021={n2021:+.3f}; "
-                  f"2020 - mean(2019,2021)={anomaly:+.3f} PgC/yr")
+        detail = (
+            f"NEE 2019={n2019:+.3f}, 2020={n2020:+.3f}, 2021={n2021:+.3f}; "
+            f"2020 - mean(2019,2021)={anomaly:+.3f} PgC/yr"
+        )
         if abs(anomaly) > 1.0:
             record(cid, cname, FAIL, detail + " (anomaly > 1 PgC/yr is suspicious)")
         elif abs(anomaly) > 0.5:
@@ -2039,10 +2407,10 @@ files = sorted(ERA5_DIR.glob("fluxes_*.nc"))
 if not files:
     record(cid, cname, INFO, "no fluxes files")
 else:
-    f = files[len(files)//2]
+    f = files[len(files) // 2]
     try:
         ds_m = xr.open_dataset(MONTHLY_FILE)
-        land_2d = (np.abs(ds_m["NPP"]).max(dim="time").values > 1e-15)
+        land_2d = np.abs(ds_m["NPP"]).max(dim="time").values > 1e-15
         ds_m.close()
         ds = xr.open_dataset(f)
         lat = ds.latitude.values
@@ -2064,12 +2432,16 @@ else:
             for i in range(len(lat_bins) - 1):
                 n = int(nan_always[lat_idx_per_cell == i, :].sum())
                 if n > 0:
-                    bands.append((lat_bins[i], lat_bins[i+1], n))
+                    bands.append((lat_bins[i], lat_bins[i + 1], n))
             bands.sort(key=lambda r: -r[2])
             top = "; ".join(f"[{a},{b}]N: {n}" for a, b, n in bands[:5])
-            record(cid, cname, INFO,
-                   f"{n_total} land cells with always-NaN GPP in {f.name}; "
-                   f"top latitude bands by count: {top}")
+            record(
+                cid,
+                cname,
+                INFO,
+                f"{n_total} land cells with always-NaN GPP in {f.name}; "
+                f"top latitude bands by count: {top}",
+            )
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
 
@@ -2099,9 +2471,9 @@ else:
     last_yr = int(annual.index.max())
     slabs = [
         ("first_half (2001..2012)", annual.loc[2001:2012]),
-        ("second_half (2013..%d)"   % last_yr, annual.loc[2013:last_yr]),
+        ("second_half (2013..%d)" % last_yr, annual.loc[2013:last_yr]),
         ("v1_only   (2001..2024)", annual.loc[2001:2024]),
-        ("full      (2001..%d)"    % last_yr, annual.loc[2001:last_yr]),
+        ("full      (2001..%d)" % last_yr, annual.loc[2001:last_yr]),
     ]
     lines = []
     slopes = []
@@ -2114,8 +2486,17 @@ else:
         slopes.append(slope)
         lines.append(f"{label}: slope={slope:+.4f}, mean={s.values.mean():+.2f}")
     # If all slopes have the same sign, trend is robust; if not, splice may dominate
-    sign_consistency = "consistent" if all(s > 0 for s in slopes) or all(s < 0 for s in slopes) else "INCONSISTENT"
-    record(cid, cname, INFO, f"sign across sub-periods: {sign_consistency} | " + " | ".join(lines))
+    sign_consistency = (
+        "consistent"
+        if all(s > 0 for s in slopes) or all(s < 0 for s in slopes)
+        else "INCONSISTENT"
+    )
+    record(
+        cid,
+        cname,
+        INFO,
+        f"sign across sub-periods: {sign_consistency} | " + " | ".join(lines),
+    )
 
 # ======================================================================
 # ### Check 16.3 — P99 residual cells by latitude band
@@ -2133,13 +2514,15 @@ files = sorted(ERA5_DIR.glob("fluxes_*.nc"))
 if not files:
     record(cid, cname, INFO, "no fluxes files")
 else:
-    f = files[len(files)//2]
+    f = files[len(files) // 2]
     m = re.search(r"fluxes_(\d{4})(\d{2})\.nc$", f.name)
     if not m:
         record(cid, cname, INFO, "couldn't parse year/month from filename")
     else:
         yr, mo = m.group(1), m.group(2)
-        monthly_pm = WORK_DIR / "monthly_1x1" / f"MiCASA_v1_flux_x360_y180_monthly_{yr}{mo}.nc"
+        monthly_pm = (
+            WORK_DIR / "monthly_1x1" / f"MiCASA_v1_flux_x360_y180_monthly_{yr}{mo}.nc"
+        )
         if not monthly_pm.exists():
             record(cid, cname, INFO, f"per-month input {monthly_pm.name} missing")
         else:
@@ -2147,32 +2530,35 @@ else:
                 ds_h = xr.open_dataset(f)
                 ds_m = xr.open_dataset(monthly_pm)
                 gpp_mn_expected = (-2.0 * ds_m["NPP"].squeeze() / 12.0).values
-                gpp_mn_actual   = ds_h["GPP"].mean(dim="time").values
+                gpp_mn_actual = ds_h["GPP"].mean(dim="time").values
                 lat = ds_h.latitude.values
-                ds_h.close(); ds_m.close()
+                ds_h.close()
+                ds_m.close()
                 LAND_FLUX_THRESH = 1e-9
                 mask = np.abs(gpp_mn_expected) > LAND_FLUX_THRESH
                 rel = np.full_like(gpp_mn_actual, np.nan, dtype=float)
-                rel[mask] = np.abs((gpp_mn_actual - gpp_mn_expected)[mask]
-                                   / gpp_mn_expected[mask])
+                rel[mask] = np.abs(
+                    (gpp_mn_actual - gpp_mn_expected)[mask] / gpp_mn_expected[mask]
+                )
                 p99 = float(np.nanpercentile(rel, 99))
                 # Bin by latitude band; for each band compute fraction of
                 # cells with rel > p99 cutoff
                 lat_bins = [-90, -60, -30, 0, 30, 60, 90]
                 bands = []
                 for i in range(len(lat_bins) - 1):
-                    lo, hi = lat_bins[i], lat_bins[i+1]
+                    lo, hi = lat_bins[i], lat_bins[i + 1]
                     rows = (lat >= lo) & (lat < hi)
                     rel_band = rel[rows, :]
                     finite = np.isfinite(rel_band)
-                    if not finite.any(): continue
+                    if not finite.any():
+                        continue
                     n_above = int(((rel_band > p99) & finite).sum())
                     n_total = int(finite.sum())
                     max_in_band = float(np.nanmax(rel_band))
                     bands.append((f"[{lo},{hi})", n_above, n_total, max_in_band))
-                detail = (f"sample {f.name} (p99 cutoff={p99:.2e}): " +
-                          "; ".join(f"{lab}: {a}/{t} cells>p99 (max={m:.1e})"
-                                    for lab, a, t, m in bands))
+                detail = f"sample {f.name} (p99 cutoff={p99:.2e}): " + "; ".join(
+                    f"{lab}: {a}/{t} cells>p99 (max={m:.1e})" for lab, a, t, m in bands
+                )
                 record(cid, cname, INFO, detail)
             except Exception as e:
                 record(cid, cname, FAIL, f"exception: {e}")
@@ -2197,8 +2583,13 @@ if not helper.exists():
     record(cid, cname, INFO, f"helper {helper.name} not present; skipping")
 else:
     try:
-        r = subprocess.run(["Rscript", str(helper), str(out_json)],
-                           cwd=WORK_DIR, capture_output=True, text=True, timeout=300)
+        r = subprocess.run(
+            ["Rscript", str(helper), str(out_json)],
+            cwd=WORK_DIR,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
         if r.returncode != 0:
             record(cid, cname, FAIL, f"helper failed: {r.stderr[-300:]}")
         else:
@@ -2207,11 +2598,16 @@ else:
                 record(cid, cname, INFO, f"status={data.get('status')}")
             else:
                 horizon = int(data.get("horizon_1pct_median", 0))
-                record(cid, cname, INFO,
-                       f"propagation horizon (median |delta/coef| > 1%) = "
-                       f"last {horizon} months; per-k median: " +
-                       "; ".join(f"k={p['k']}: {p['median_rel']:.2e}"
-                                 for p in data["per_k"][:6]))
+                record(
+                    cid,
+                    cname,
+                    INFO,
+                    f"propagation horizon (median |delta/coef| > 1%) = "
+                    f"last {horizon} months; per-k median: "
+                    + "; ".join(
+                        f"k={p['k']}: {p['median_rel']:.2e}" for p in data["per_k"][:6]
+                    ),
+                )
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
 
@@ -2238,7 +2634,7 @@ else:
     f = files[len(files) // 2]
     try:
         ds = xr.open_dataset(f)
-        gpp = ds["GPP"].values        # (time, lat, lon)
+        gpp = ds["GPP"].values  # (time, lat, lon)
         ssr = ds["ssr"].values
         ds.close()
         # Strict ssr==0: matches the polar-night clip in diurnalize-ERA5.r
@@ -2250,10 +2646,12 @@ else:
             record(cid, cname, INFO, f"sample {f.name}: no dark cell-hours")
         else:
             gpp_dark = gpp[dark]
-            max_abs  = float(np.max(np.abs(gpp_dark)))
-            frac_nz  = float((np.abs(gpp_dark) > 1e-15).sum()) / n_dark
-            detail   = (f"sample {f.name}: {n_dark:,} dark cell-hours (ssr==0); "
-                        f"max |GPP|={max_abs:.2e}, frac>0={frac_nz*100:.4f}%")
+            max_abs = float(np.max(np.abs(gpp_dark)))
+            frac_nz = float((np.abs(gpp_dark) > 1e-15).sum()) / n_dark
+            detail = (
+                f"sample {f.name}: {n_dark:,} dark cell-hours (ssr==0); "
+                f"max |GPP|={max_abs:.2e}, frac>0={frac_nz * 100:.4f}%"
+            )
             if max_abs > 1e-9:
                 record(cid, cname, FAIL, detail + " (expected ~0)")
             elif max_abs > 1e-12:
@@ -2280,9 +2678,9 @@ if not files:
 else:
     f = files[len(files) // 2]
     try:
-        ds  = xr.open_dataset(f)
+        ds = xr.open_dataset(f)
         gpp = ds["GPP"].values  # (time, lat, lon)
-        t   = pd.to_datetime(ds.time.values)
+        t = pd.to_datetime(ds.time.values)
         lat = ds.latitude.values
         lon = ds.longitude.values
         ds.close()
@@ -2290,7 +2688,7 @@ else:
         n_lat, n_lon = gpp.shape[1], gpp.shape[2]
         diurnal = np.zeros((24, n_lat, n_lon), dtype=float)
         for h in range(24):
-            sel = (hours == h)
+            sel = hours == h
             if sel.any():
                 diurnal[h] = np.nanmean(gpp[sel], axis=0)
         amp = np.nanmax(diurnal, axis=0) - np.nanmin(diurnal, axis=0)
@@ -2307,8 +2705,10 @@ else:
         else:
             med = float(np.median(res))
             p95 = float(np.percentile(res, 95))
-            detail = (f"sample {f.name}: {res.size:,} high-amp cells; "
-                      f"median |peak-noon|={med:.2f}h, p95={p95:.2f}h")
+            detail = (
+                f"sample {f.name}: {res.size:,} high-amp cells; "
+                f"median |peak-noon|={med:.2f}h, p95={p95:.2f}h"
+            )
             if med > 2.0:
                 record(cid, cname, FAIL, detail + " (expected median<2h)")
             elif med > 1.0:
@@ -2335,15 +2735,15 @@ if not files:
 else:
     f = files[len(files) // 2]
     try:
-        ds  = xr.open_dataset(f)
+        ds = xr.open_dataset(f)
         gpp = ds["GPP"].values
-        t   = pd.to_datetime(ds.time.values)
+        t = pd.to_datetime(ds.time.values)
         lat = ds.latitude.values
         ds.close()
         hours = np.array([d.hour for d in t])
         diurnal = np.zeros((24, gpp.shape[1], gpp.shape[2]), dtype=float)
         for h in range(24):
-            sel = (hours == h)
+            sel = hours == h
             if sel.any():
                 diurnal[h] = np.nanmean(gpp[sel], axis=0)
         mn = np.abs(np.nanmean(diurnal, axis=0))
@@ -2354,7 +2754,7 @@ else:
         lat_bins = [-60, -30, 0, 30, 60]
         lines, trop = [], None
         for i in range(len(lat_bins) - 1):
-            lo, hi = lat_bins[i], lat_bins[i+1]
+            lo, hi = lat_bins[i], lat_bins[i + 1]
             rows = (lat >= lo) & (lat < hi)
             r = ratio[rows, :]
             r = r[np.isfinite(r)]
@@ -2394,29 +2794,36 @@ else:
 # ======================================================================
 
 cid, cname = "18.1", "PCHIP per-segment analytic sign"
-helper   = WORK_DIR / "tests" / "verify_pchip_invariants.r"
+helper = WORK_DIR / "tests" / "verify_pchip_invariants.r"
 out_json = WORK_DIR / "verify_pchip_invariants.json"
 if not helper.exists():
     record(cid, cname, INFO, f"helper {helper.name} not present; skipping")
 else:
     try:
-        r = subprocess.run(["Rscript", str(helper), str(out_json)],
-                           cwd=WORK_DIR, capture_output=True, text=True, timeout=600)
+        r = subprocess.run(
+            ["Rscript", str(helper), str(out_json)],
+            cwd=WORK_DIR,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
         if r.returncode != 0:
             record(cid, cname, FAIL, f"helper failed: {r.stderr[-300:]}")
         else:
             d = json.loads(out_json.read_text())
-            gv  = int(d.get("gpp_seg_violations", -1))
-            gt  = int(d.get("gpp_seg_total", 1))
-            gm  = float(d.get("gpp_seg_max_mag", 0))
-            rv  = int(d.get("rh_seg_violations", -1))
-            rt  = int(d.get("rh_seg_total", 1))
-            rm  = float(d.get("rh_seg_max_mag", 0))
-            detail = (f"GPP {gv:,}/{gt:,} segs ({gv/max(gt,1)*100:.3f}%, max {gm:.2e}); "
-                      f"Rh {rv:,}/{rt:,} segs ({rv/max(rt,1)*100:.3f}%, max {rm:.2e})")
+            gv = int(d.get("gpp_seg_violations", -1))
+            gt = int(d.get("gpp_seg_total", 1))
+            gm = float(d.get("gpp_seg_max_mag", 0))
+            rv = int(d.get("rh_seg_violations", -1))
+            rt = int(d.get("rh_seg_total", 1))
+            rm = float(d.get("rh_seg_max_mag", 0))
+            detail = (
+                f"GPP {gv:,}/{gt:,} segs ({gv / max(gt, 1) * 100:.3f}%, max {gm:.2e}); "
+                f"Rh {rv:,}/{rt:,} segs ({rv / max(rt, 1) * 100:.3f}%, max {rm:.2e})"
+            )
             # Treat as INFO unless violation rate exceeds 5% (would
             # indicate a real bug, not just mixed-sign data).
-            rate = max(gv/max(gt,1), rv/max(rt,1))
+            rate = max(gv / max(gt, 1), rv / max(rt, 1))
             if rate > 0.05:
                 record(cid, cname, FAIL, detail + " (>5% rate -- investigate)")
             else:
@@ -2469,9 +2876,9 @@ cid, cname = "19.1", "Utqiagvik (Arctic tundra) NEE pattern"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     lon_idx = int(np.argmin(np.abs(ds.longitude.values - (-156.0))))
-    lat_idx = int(np.argmin(np.abs(ds.latitude.values  - 71.0)))
+    lat_idx = int(np.argmin(np.abs(ds.latitude.values - 71.0)))
     npp = ds["NPP"].isel(longitude=lon_idx, latitude=lat_idx).values
-    rh  = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
+    rh = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
     nee = -npp + rh
     time = pd.to_datetime(ds.time.values)
     ds.close()
@@ -2500,9 +2907,9 @@ cid, cname = "19.2", "Caatinga (semi-arid) NEE pattern"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     lon_idx = int(np.argmin(np.abs(ds.longitude.values - (-40.0))))
-    lat_idx = int(np.argmin(np.abs(ds.latitude.values  - (-10.0))))
+    lat_idx = int(np.argmin(np.abs(ds.latitude.values - (-10.0))))
     npp = ds["NPP"].isel(longitude=lon_idx, latitude=lat_idx).values
-    rh  = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
+    rh = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
     nee = -npp + rh
     time = pd.to_datetime(ds.time.values)
     ds.close()
@@ -2532,9 +2939,9 @@ cid, cname = "19.3", "Kalimantan peat NEE pattern"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     lon_idx = int(np.argmin(np.abs(ds.longitude.values - 115.0)))
-    lat_idx = int(np.argmin(np.abs(ds.latitude.values  - (-2.0))))
+    lat_idx = int(np.argmin(np.abs(ds.latitude.values - (-2.0))))
     npp = ds["NPP"].isel(longitude=lon_idx, latitude=lat_idx).values
-    rh  = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
+    rh = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
     nee = -npp + rh
     ds.close()
     amp = float(nee.max() - nee.min())
@@ -2564,9 +2971,9 @@ cid, cname = "19.4", "Central Australia NEE pattern"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     lon_idx = int(np.argmin(np.abs(ds.longitude.values - 135.0)))
-    lat_idx = int(np.argmin(np.abs(ds.latitude.values  - (-25.0))))
+    lat_idx = int(np.argmin(np.abs(ds.latitude.values - (-25.0))))
     npp = ds["NPP"].isel(longitude=lon_idx, latitude=lat_idx).values
-    rh  = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
+    rh = ds["Rh"].isel(longitude=lon_idx, latitude=lat_idx).values
     nee = -npp + rh
     ds.close()
     mean_nee = float(nee.mean())
@@ -2597,7 +3004,12 @@ if "_summary" not in globals() or _summary.empty:
 else:
     try:
         # v1 monthly file is one level up
-        v1_path = WORK_DIR.parent / "MiCASA_v1" / "monthly_1x1" / "MiCASA_v1_flux_x360_y180_monthly.nc"
+        v1_path = (
+            WORK_DIR.parent
+            / "MiCASA_v1"
+            / "monthly_1x1"
+            / "MiCASA_v1_flux_x360_y180_monthly.nc"
+        )
         if not v1_path.exists():
             record(cid, cname, INFO, f"v1 monthly file missing: {v1_path.name}")
         else:
@@ -2605,23 +3017,25 @@ else:
             lat = ds_v1.latitude.values
             # band masks
             nh_mid = (lat >= 30) & (lat < 60)
-            trop   = (lat >= -30) & (lat < 30)
+            trop = (lat >= -30) & (lat < 30)
             sh_mid = (lat >= -60) & (lat < -30)
-            bor    = (lat >= 60)
+            bor = lat >= 60
             # v1 NEE = -NPP + Rh, area-weighted by cos(lat) approximation
             w = np.cos(np.radians(lat))
-            v1_nee = (-ds_v1["NPP"].values + ds_v1["Rh"].values)  # (time, lat, lon)
+            v1_nee = -ds_v1["NPP"].values + ds_v1["Rh"].values  # (time, lat, lon)
             v1_t = pd.to_datetime(ds_v1.time.values)
             ds_v1.close()
+
             # area-weight per band, sum over lon, mean over time per year
             def band_annual(mask):
                 sub = v1_nee[:, mask, :].mean(axis=2)  # (time, lat-in-band)
                 weighted = (sub * w[mask]).sum(axis=1) / w[mask].sum()  # (time,)
                 df = pd.DataFrame({"yr": v1_t.year, "v": weighted})
                 return df.groupby("yr")["v"].mean()
+
             bands = {
                 "nh_mid": band_annual(nh_mid),
-                "trop":   band_annual(trop),
+                "trop": band_annual(trop),
                 "sh_mid": band_annual(sh_mid),
                 "boreal": band_annual(bor),
             }
@@ -2631,46 +3045,67 @@ else:
             # per-band annual NEE to the polar-clip residual -- the cheap exact
             # proxy the original deferred.
             import glob as _glob
+
             bmap = {"nh_mid": nh_mid, "trop": trop, "sh_mid": sh_mid, "boreal": bor}
-            v2_files = sorted(_glob.glob("monthly_1x1/MiCASA_v1_flux_x360_y180_monthly_2*.nc"))
+            v2_files = sorted(
+                _glob.glob("monthly_1x1/MiCASA_v1_flux_x360_y180_monthly_2*.nc")
+            )
             v2_acc = {bk: {} for bk in bmap}
             for vf in v2_files:
-                try: yr = int(vf[-9:-5])
-                except Exception: continue
-                if yr < 2001 or yr > 2024: continue
+                try:
+                    yr = int(vf[-9:-5])
+                except Exception:
+                    continue
+                if yr < 2001 or yr > 2024:
+                    continue
                 dv = xr.open_dataset(vf)
                 nee_v2 = np.squeeze(-dv["NPP"].values + dv["Rh"].values)
                 dv.close()
                 for bk, mk in bmap.items():
                     val = ((nee_v2[mk, :].mean(axis=1)) * w[mk]).sum() / w[mk].sum()
                     v2_acc[bk].setdefault(yr, []).append(float(val))
-            v2b = {bk: {y: float(np.mean(v)) for y, v in dd.items()} for bk, dd in v2_acc.items()}
+            v2b = {
+                bk: {y: float(np.mean(v)) for y, v in dd.items()}
+                for bk, dd in v2_acc.items()
+            }
             v1_lines = []
             for band, s in bands.items():
                 s = s.loc[2001:2024]
                 if not s.empty:
                     v1_lines.append(f"{band}: mean={s.mean():+.2e} sd={s.std():.2e}")
             if not any(v2b.values()):
-                record(cid, cname, INFO,
-                       "v1 annual lat-band NEE 2001..2024 (area-wt mean): "
-                       + "; ".join(v1_lines) + " (no v2 monthly_1x1 files found)")
+                record(
+                    cid,
+                    cname,
+                    INFO,
+                    "v1 annual lat-band NEE 2001..2024 (area-wt mean): "
+                    + "; ".join(v1_lines)
+                    + " (no v2 monthly_1x1 files found)",
+                )
             else:
-                worst = 0.0; cmp_lines = []
+                worst = 0.0
+                cmp_lines = []
                 for bk in bmap:
                     s1 = bands[bk].loc[2001:2024]
                     ys = [y for y in s1.index if y in v2b[bk]]
-                    if not ys: continue
+                    if not ys:
+                        continue
                     m1 = float(np.mean([float(s1.loc[y]) for y in ys]))
                     m2 = float(np.mean([v2b[bk][y] for y in ys]))
                     rel = abs(m2 - m1) / max(abs(m1), 1e-30) * 100
                     worst = max(worst, rel)
                     cmp_lines.append(f"{bk} v1={m1:+.2e} v2={m2:+.2e} ({rel:.2f}%)")
                 status = PASS if worst < 5 else (WARN if worst < 15 else FAIL)
-                record(cid, cname, status,
-                       f"per-band annual NEE v2 vs v1 (2001-2024), max rel diff {worst:.2f}% "
-                       f"(threshold 5%): " + "; ".join(cmp_lines)
-                       + " -- diurnalize preserves monthly means, so this is the shipped "
-                         "per-band annual NEE to the polar-clip residual")
+                record(
+                    cid,
+                    cname,
+                    status,
+                    f"per-band annual NEE v2 vs v1 (2001-2024), max rel diff {worst:.2f}% "
+                    f"(threshold 5%): "
+                    + "; ".join(cmp_lines)
+                    + " -- diurnalize preserves monthly means, so this is the shipped "
+                    "per-band annual NEE to the polar-clip residual",
+                )
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
 
@@ -2686,25 +3121,39 @@ else:
 cid, cname = "20.2", "global NBE carbon-budget context"
 try:
     import glob as _glob
+
     v2_files = sorted(_glob.glob("monthly_1x1/MiCASA_v1_flux_x360_y180_monthly_2*.nc"))
     if not v2_files:
         record(cid, cname, INFO, "no v2 monthly_1x1 files found")
     else:
-        R = 6.371e6; D2R = np.pi/180.0; SPY = 365.25*86400.0
-        d0 = xr.open_dataset(v2_files[0]); lat0 = d0.latitude.values
-        nlon0 = d0.dims["longitude"]; d0.close()
-        acell = (R*R*D2R*(np.sin(lat0*D2R+D2R/2)-np.sin(lat0*D2R-D2R/2)))
-        area = np.repeat(acell[:, None], nlon0, axis=1)            # (lat,lon) m^2
+        R = 6.371e6
+        D2R = np.pi / 180.0
+        SPY = 365.25 * 86400.0
+        d0 = xr.open_dataset(v2_files[0])
+        lat0 = d0.latitude.values
+        nlon0 = d0.dims["longitude"]
+        d0.close()
+        acell = (
+            R * R * D2R * (np.sin(lat0 * D2R + D2R / 2) - np.sin(lat0 * D2R - D2R / 2))
+        )
+        area = np.repeat(acell[:, None], nlon0, axis=1)  # (lat,lon) m^2
         nbe_yr = {}
         for vf in v2_files:
-            try: yr = int(vf[-9:-5])
-            except Exception: continue
-            if yr < 2001 or yr > 2024: continue
+            try:
+                yr = int(vf[-9:-5])
+            except Exception:
+                continue
+            if yr < 2001 or yr > 2024:
+                continue
             dv = xr.open_dataset(vf)
-            f = np.squeeze(-dv["NPP"].values + dv["Rh"].values
-                           + dv["FIRE"].values + dv["FUEL"].values)   # gC/m2/s
+            f = np.squeeze(
+                -dv["NPP"].values
+                + dv["Rh"].values
+                + dv["FIRE"].values
+                + dv["FUEL"].values
+            )  # gC/m2/s
             dv.close()
-            nbe_yr.setdefault(yr, []).append(float(np.nansum(f*area)*SPY/1e15))
+            nbe_yr.setdefault(yr, []).append(float(np.nansum(f * area) * SPY / 1e15))
         vals = np.array([np.mean(v) for v in nbe_yr.values()])
         mean = float(vals.mean())
         # CASA-only NBE is a physically plausible near-neutral land flux; it is
@@ -2713,11 +3162,15 @@ try:
         # ATMC-type term the inversion supplies (see METHODOLOGY "Why NEE = Rh-NPP").
         offset = abs(mean - (-2.6))
         status = PASS if (-3.0 <= mean <= 3.0) else WARN
-        record(cid, cname, status,
-               f"MiCASA global NBE (Rh-NPP+FIRE+FUEL) 2001-2024 mean {mean:+.2f} PgC/yr "
-               f"[{vals.min():+.2f},{vals.max():+.2f}]; offset vs GCB land sink "
-               f"(~-2.6) = {offset:.1f} PgC/yr ~ the ATMC term (CASA-only does not "
-               f"self-close the growth-rate budget, by design -- the inversion supplies it)")
+        record(
+            cid,
+            cname,
+            status,
+            f"MiCASA global NBE (Rh-NPP+FIRE+FUEL) 2001-2024 mean {mean:+.2f} PgC/yr "
+            f"[{vals.min():+.2f},{vals.max():+.2f}]; offset vs GCB land sink "
+            f"(~-2.6) = {offset:.1f} PgC/yr ~ the ATMC term (CASA-only does not "
+            f"self-close the growth-rate budget, by design -- the inversion supplies it)",
+        )
 except Exception as e:
     record(cid, cname, INFO, f"NBE budget context unavailable: {e}")
 
@@ -2741,12 +3194,12 @@ else:
     f = files[len(files) // 2]
     try:
         ds = xr.open_dataset(f)
-        gpp  = ds["GPP"].values
+        gpp = ds["GPP"].values
         resp = ds["RESP"].values if "RESP" in ds else ds.get("Rh", ds["GPP"]).values
         ds.close()
         nee = gpp + resp  # diurnal NEE per cell-hour (sign-correct sum)
-        mu  = np.nanmean(nee, axis=0)
-        sd  = np.nanstd(nee, axis=0)
+        mu = np.nanmean(nee, axis=0)
+        sd = np.nanstd(nee, axis=0)
         land = sd > 1e-12
         z = np.full_like(nee, 0.0, dtype=float)
         for h in range(nee.shape[0]):
@@ -2754,8 +3207,10 @@ else:
         outlier_cells = ((np.abs(z) > 6.0).any(axis=0) & land).sum()
         n_land = int(land.sum())
         frac = outlier_cells / max(n_land, 1)
-        detail = (f"sample {f.name}: {outlier_cells:,}/{n_land:,} land cells "
-                  f"({frac*100:.3f}%) with any |z|>6")
+        detail = (
+            f"sample {f.name}: {outlier_cells:,}/{n_land:,} land cells "
+            f"({frac * 100:.3f}%) with any |z|>6"
+        )
         if frac > 0.01:
             record(cid, cname, FAIL, detail + " (>1% threshold)")
         elif frac > 0.001:
@@ -2777,30 +3232,33 @@ cid, cname = "21.2", "cross-month NEE spike"
 try:
     ds = xr.open_dataset(MONTHLY_FILE)
     npp = ds["NPP"].values  # (time, lat, lon)
-    rh  = ds["Rh"].values
+    rh = ds["Rh"].values
     time = pd.to_datetime(ds.time.values)
     ds.close()
     nee = -npp + rh
     # Per-cell climatology of (mean, sd) per calendar month
     out_count = 0
-    n_total   = 0
-    max_z     = 0.0
+    n_total = 0
+    max_z = 0.0
     for m in range(1, 13):
-        sel = (time.month == m)
-        if not sel.any(): continue
-        sub = nee[sel]   # (years, lat, lon)
-        mu  = np.nanmean(sub, axis=0)
-        sd  = np.nanstd(sub, axis=0)
+        sel = time.month == m
+        if not sel.any():
+            continue
+        sub = nee[sel]  # (years, lat, lon)
+        mu = np.nanmean(sub, axis=0)
+        sd = np.nanstd(sub, axis=0)
         land = sd > 1e-15
         z = np.zeros_like(sub)
         for y in range(sub.shape[0]):
             z[y, land] = (sub[y, land] - mu[land]) / sd[land]
-        n_total   += int(land.sum()) * sub.shape[0]
+        n_total += int(land.sum()) * sub.shape[0]
         out_count += int(((np.abs(z) > 6.0) & land[None, :, :]).sum())
-        max_z      = max(max_z, float(np.nanmax(np.abs(z))))
+        max_z = max(max_z, float(np.nanmax(np.abs(z))))
     frac = out_count / max(n_total, 1)
-    detail = (f"{out_count:,}/{n_total:,} cell-months ({frac*100:.3f}%) "
-              f"|z|>6; max |z|={max_z:.1f}")
+    detail = (
+        f"{out_count:,}/{n_total:,} cell-months ({frac * 100:.3f}%) "
+        f"|z|>6; max |z|={max_z:.1f}"
+    )
     if frac > 0.005:
         record(cid, cname, FAIL, detail + " (>0.5% threshold)")
     elif frac > 0.001:
@@ -2829,8 +3287,13 @@ except Exception as e:
 cid, cname = "22.1", "diurnalize wall-time per year"
 manifest = JOBS_DIR / "run_manifest.tsv"
 if not manifest.exists():
-    record(cid, cname, INFO, "no jobs/run_manifest.tsv (pipeline not run "
-           "since run-manifest instrumentation was added)")
+    record(
+        cid,
+        cname,
+        INFO,
+        "no jobs/run_manifest.tsv (pipeline not run "
+        "since run-manifest instrumentation was added)",
+    )
 else:
     try:
         elapsed = []
@@ -2846,13 +3309,19 @@ else:
                 except ValueError:
                     pass
         if not elapsed:
-            record(cid, cname, INFO,
-                   "run manifest present but no diurnalize-ERA5.r ok rows")
+            record(
+                cid,
+                cname,
+                INFO,
+                "run manifest present but no diurnalize-ERA5.r ok rows",
+            )
         else:
             med = float(np.median(elapsed))
             mx, mn = float(np.max(elapsed)), float(np.min(elapsed))
-            detail = (f"{len(elapsed)} year-runs; wall median={med:.0f}s, "
-                      f"min={mn:.0f}s, max={mx:.0f}s")
+            detail = (
+                f"{len(elapsed)} year-runs; wall median={med:.0f}s, "
+                f"min={mn:.0f}s, max={mx:.0f}s"
+            )
             if med > 1800:
                 record(cid, cname, FAIL, detail + " (>30 min/yr regression)")
             elif med > 1500:
@@ -2897,24 +3366,29 @@ else:
     try:
         with xr.open_dataset(f) as ds:
             attrs = dict(ds.attrs)
-        has_base = all(k in attrs for k in
-                       ("Conventions", "institution", "processing_pipeline"))
-        full  = ("processing_pipeline_commit" in attrs
-                 and any(k.startswith("input_") for k in attrs))
+        has_base = all(
+            k in attrs for k in ("Conventions", "institution", "processing_pipeline")
+        )
+        full = "processing_pipeline_commit" in attrs and any(
+            k.startswith("input_") for k in attrs
+        )
         retro = "provenance_note" in attrs
         if has_base and full:
             commit = str(attrs.get("processing_pipeline_commit", ""))[:12]
-            record(cid, cname, PASS,
-                   f"{f.name}: full in-pipeline provenance (commit {commit})")
+            record(
+                cid,
+                cname,
+                PASS,
+                f"{f.name}: full in-pipeline provenance (commit {commit})",
+            )
         elif has_base and retro:
-            record(cid, cname, PASS,
-                   f"{f.name}: retrofit (static) provenance present")
+            record(cid, cname, PASS, f"{f.name}: retrofit (static) provenance present")
         elif has_base:
-            record(cid, cname, WARN,
-                   f"{f.name}: base provenance only, no commit/checksums")
+            record(
+                cid, cname, WARN, f"{f.name}: base provenance only, no commit/checksums"
+            )
         else:
-            record(cid, cname, FAIL,
-                   f"{f.name}: no provenance global attributes")
+            record(cid, cname, FAIL, f"{f.name}: no provenance global attributes")
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
 
@@ -2940,12 +3414,14 @@ else:
         has_prov = "processing_pipeline" in attrs or "provenance_note" in attrs
         split = attrs.get("daily_split_from")
         if not has_prov:
-            record(cid, cname, FAIL,
-                   f"{f.name}: no provenance attributes inherited")
+            record(cid, cname, FAIL, f"{f.name}: no provenance attributes inherited")
         else:
             detail = f"{f.name}: provenance present"
-            detail += (f", daily_split_from={split}" if split
-                       else " (daysplit markers absent -- pre-instrumentation split)")
+            detail += (
+                f", daily_split_from={split}"
+                if split
+                else " (daysplit markers absent -- pre-instrumentation split)"
+            )
             record(cid, cname, PASS, detail)
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
@@ -2976,12 +3452,20 @@ else:
     if missing:
         record(cid, cname, FAIL, f"keys missing from provenance.conf: {missing}")
     elif conf["MICASA_DOI"] == "PENDING":
-        record(cid, cname, INFO,
-               "provenance.conf parses; archival DOI still PENDING "
-               "(set MICASA_DOI when the record is minted)")
+        record(
+            cid,
+            cname,
+            INFO,
+            "provenance.conf parses; archival DOI still PENDING "
+            "(set MICASA_DOI when the record is minted)",
+        )
     else:
-        record(cid, cname, PASS,
-               f"provenance.conf parses; DOI registered: {conf['MICASA_DOI']}")
+        record(
+            cid,
+            cname,
+            PASS,
+            f"provenance.conf parses; DOI registered: {conf['MICASA_DOI']}",
+        )
 
 # ======================================================================
 # ## Section 24 — Run Manifest
@@ -3009,8 +3493,13 @@ else:
 cid, cname = "24.1", "run manifest integrity"
 manifest = JOBS_DIR / "run_manifest.tsv"
 if not manifest.exists():
-    record(cid, cname, INFO, "no jobs/run_manifest.tsv yet (pipeline not "
-           "run since run-manifest instrumentation was added)")
+    record(
+        cid,
+        cname,
+        INFO,
+        "no jobs/run_manifest.tsv yet (pipeline not "
+        "run since run-manifest instrumentation was added)",
+    )
 else:
     try:
         rows, malformed = [], 0
@@ -3025,16 +3514,24 @@ else:
         if not rows and not malformed:
             record(cid, cname, INFO, "manifest present but empty")
         elif malformed:
-            record(cid, cname, FAIL,
-                   f"{malformed} malformed row(s) (expected 7 columns); "
-                   f"{len(rows)} well-formed")
+            record(
+                cid,
+                cname,
+                FAIL,
+                f"{malformed} malformed row(s) (expected 7 columns); "
+                f"{len(rows)} well-formed",
+            )
         else:
             steps = sorted(set(r[1] for r in rows))
-            last  = max(r[0] for r in rows)
+            last = max(r[0] for r in rows)
             shown = ", ".join(steps[:6]) + ("..." if len(steps) > 6 else "")
-            record(cid, cname, PASS,
-                   f"{len(rows)} records, {len(steps)} distinct steps "
-                   f"({shown}); latest {last}")
+            record(
+                cid,
+                cname,
+                PASS,
+                f"{len(rows)} records, {len(steps)} distinct steps "
+                f"({shown}); latest {last}",
+            )
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
 
@@ -3054,6 +3551,7 @@ if not manifest.exists():
 else:
     try:
         import datetime as _dt
+
         max_age = float(os.environ.get("MICASA_VERIFY_LOG_AGE_DAYS", "14"))
         now = _dt.datetime.now(_dt.timezone.utc)
         fails, n_old_fail = [], 0
@@ -3064,8 +3562,9 @@ else:
             if len(f) != 7 or f[2] != "fail":
                 continue
             try:
-                ts = _dt.datetime.strptime(
-                    f[0], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc)
+                ts = _dt.datetime.strptime(f[0], "%Y-%m-%dT%H:%M:%SZ").replace(
+                    tzinfo=_dt.timezone.utc
+                )
                 age_days = (now - ts).total_seconds() / 86400.0
             except ValueError:
                 age_days = 0.0
@@ -3074,13 +3573,19 @@ else:
             else:
                 n_old_fail += 1
         if fails:
-            record(cid, cname, FAIL,
-                   f"{len(fails)} fail record(s) in last {max_age:.0f}d "
-                   f"({n_old_fail} older skipped); most recent: " +
-                   "; ".join(fails[-3:]))
+            record(
+                cid,
+                cname,
+                FAIL,
+                f"{len(fails)} fail record(s) in last {max_age:.0f}d "
+                f"({n_old_fail} older skipped); most recent: " + "; ".join(fails[-3:]),
+            )
         else:
-            record(cid, cname, PASS,
-                   f"no fail records in last {max_age:.0f}d "
-                   f"({n_old_fail} older skipped)")
+            record(
+                cid,
+                cname,
+                PASS,
+                f"no fail records in last {max_age:.0f}d ({n_old_fail} older skipped)",
+            )
     except Exception as e:
         record(cid, cname, FAIL, f"exception: {e}")
