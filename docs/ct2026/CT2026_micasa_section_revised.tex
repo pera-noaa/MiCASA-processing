@@ -1,0 +1,235 @@
+\subsection{MiCASA model}\label{sec:bio_micasa}
+
+First-guess terrestrial biosphere fluxes for \ctver\ are provided by
+the NASA Más informada Carnegie-Ames-Stanford-Approach (MiCASA) v1
+model. This model is based on the CASA model introduced
+by~\citet{potter93a}, and provides monthly net primary production
+(fixation of atmospheric $\cotwo$ via photosynthesis less autotrophic
+respiration) and heterotrophic respiration at 0.1$\degrees$ x
+0.1$\degrees$ lateral resolution. For use in CarbonTracker, these data
+are area-weighted averaged to 1$\degrees$ x 1$\degrees$ and temporally
+downscaled as described in Section~\ref{sec:tdownscale}. The MiCASA
+product is documented at
+\href{https://acdisc.gsfc.nasa.gov/data/CMS/MICASA_FLUX_D.1/doc/MiCASA_README.pdf}{https://acdisc.gsfc.nasa.gov/data/CMS/MICASA\_FLUX\_D.1/doc/MiCASA\_README.pdf}
+and is available for download at
+\href{https://portal.nccs.nasa.gov/datashare/gmao/geos_carb/MiCASA/v1/}{https://portal.nccs.nasa.gov/datashare/gmao/geos\_carb/MiCASA/v1/}.
+We use the archival v1 product wherever it exists and the
+near-real-time vNRT stream for the trailing months that v1 has not yet
+reached. MiCASA begins in 2001; for 2000 we use a day-of-year
+climatology of NPP and heterotrophic respiration computed from the
+2001--2025 record, as we do for fire emissions
+(Section~\ref{sec:fire_micasa}).
+
+The MiCASA team provides an atmospheric correction term computed
+following the methods described in \citet{weir21a}. This is intended
+to be added to the native MiCASA flux components to create a
+terrestrial prior with a sink much closer to that required by
+atmospheric growth rates. One condition of Bayesian methods is that
+the prior be unbiased, and this correction term is intended to meet
+this condition for the MiCASA product. CarbonTracker’s state vector is
+in scaling factor space instead of flux space, and the condition of
+having unbiased priors is primarily met by using projected scaling
+factors. CarbonTracker was in fact designed to correct terrestrial
+biosphere models with an insufficient land sink. As a result, we do
+not use this atmospheric correction term.
+
+Note that the NASA MiCASA team produces temporally-downscaled GPP,
+heterotrophic respiration, and fires with 3-hourly resolution. This is
+done using MERRA-2 meteorology and a scheme similar to
+\citet{olsen04a}. We do not use this downscaled product, in part
+because the MERRA-2 meteorology is different from the ECMWF
+meteorology, and in part because the spatial resolution of the MERRA-2
+meteorology is different from our 1$\degrees$ × 1$\degrees$ flux
+grid. Please see Section~\ref{sec:tdownscale} below about our temporal
+downscaling scheme.
+
+CASA models directly simulate monthly-mean Net Primary Production
+(NPP) and heterotrophic respiration ($R_H$) for each terrestrial grid
+cell being simulated.  NPP is the difference in photosynthetic carbon
+uptake (Gross Primary Production, GPP) and the carbon release by the
+same plants due to ``maintenance respiration'', which is also called
+autotrophic respiration, $R_A$. The carbon uptake represented by NPP
+and carbon release represented by $R_H$ can be differenced to provide
+Net Ecosystem Exchange (NEE) of $\cotwo$.  Throughout this discussion,
+we use the convention that fluxes carry algebraic signs and we adopt
+the ``atmospheric perspective'' for those signs.  Thus carbon uptake
+by the terrestrial biosphere is a negative flux to the atmosphere, and
+release of $\cotwo$ back to the atmosphere is a positive flux.  This
+means that we represent all respiration fluxes as positive and GPP as
+negative, so $\protect\text{NEE} = \protect\text{NPP} + R_H$.  This stands in contrast
+to convention in the terrestrial carbon community, where all fluxes
+are generally non-negative.
+
+\subsection{Temporal downscaling}\label{sec:tdownscale}
+ 
+Use of monthly-mean terrestrial fluxes to simulate atmospheric
+$\cotwo$ is not sufficient to resolve the variability observed at
+measurement sites.  Instead, higher-frequency variations, including
+the diurnal cycle and effects of passing weather systems must be
+imposed on the MiCASA monthly fluxes.  Following the logic laid out by
+\citet{olsen04a}, we transform the MiCASA-supplied
+monthly-mean NPP and $R_H$ fluxes into GPP and total ecosystem
+respiration, $R_E = R_A + R_H$.
+
+To estimate sub-monthly variations, including diurnal and synoptic
+variability, the \citet{olsen04a} strategy is to model GPP
+as a linear function of incoming surface solar radiation and total
+ecosystem respiration as a function of near-surface temperature.
+
+The fundamental assumption needed to apply this scheme is that we can
+resolve MiCASA-simulated NPP into GPP and $R_A$.  We apply the
+assumption that GPP is twice NPP, which further implies that $R_A$ is
+the same size as NPP, but of opposite sign:
+
+\begin{equation}
+\protect\text{GPP} = 2*\protect\text{NPP},
+\end{equation}
+
+\begin{equation}
+\protect\text{NPP} = \protect\text{GPP} + R_A,
+\end{equation}
+
+and
+
+\begin{equation}
+R_A = -1*\protect\text{NPP}.
+\end{equation}
+
+We use meteorological fields from the European Centre for Medium-Range
+Weather Forecasts (ECMWF) ERA5 reanalysis to supply 2-meter
+temperature and surface downward shortwave radiation.  Fluxes are
+generated with hourly variability using a simple temperature $Q_{10}$
+relationship for respiration, assuming a global $Q_{10}$ value of 1.5,
+and a linear scaling of photosynthesis with solar radiation. The
+procedure is very similar, but not identical to the procedure in
+\citet{olsen04a}. Note that the introduction of hourly variability
+conserves the monthly mean NEE from the MiCASA model. Instantaneous
+NEE for each hour is created as:
+
+\begin{equation}
+\protect\text{NEE}(t) = \protect\text{GPP}(t) + R_E(t),
+\end{equation}
+
+where 
+
+%  NOTE REGARDING ACCEPTABLE EQUATION SYNTAX
+%   Andy Jaocbson, 1 Mar 2016
+%
+% (This may be obsolete information, since we now use htlatex. I know
+% for a fact that overline now works fine. -ARJ, Aug 2025)
+%
+%
+% Summary: avoid \bar, \overline, and \frac
+%
+% The TtH software we use does a poor job of rendering overbars (with
+% either \overline or \bar), and cannot handle \frac properly either.
+% Thus we have to avoid all of those constructs.  Notably, I use
+% x_\text{mean} to represent average quantities.
+
+%\text{GPP}(t) = \frac{I(t)}{\overline{I}} * \overline{\text{GPP}},
+
+%\begin{equation}
+%\text{GPP}(t) = \frac{I(t)}{\overline{I}} * \overline{\text{GPP}},
+%\end{equation}
+
+%\begin{equation}
+%\text{GPP}(t) =  \langle\text{GPP}\rangle ( I(t) / \langle I\rangle )
+%\end{equation}
+
+\begin{equation}
+\protect\text{GPP}(t) =  \protect\text{GPP}_\protect\text{mean} ( I(t) / I_\protect\text{mean} ) 
+\end{equation}
+
+%R_E(t) = \frac{Q_{10}(t)}{\overline{Q_{10}}} * \overline{R_E},
+%\begin{equation}
+%R_E(t) = \frac{Q_{10}(t)}{\overline{Q_{10}}} * \overline{R_E},
+%\end{equation}
+%\begin{equation}
+%R_E(t) = \langle R_E\rangle  ( Q_{10}(t) / \langle Q_{10}\rangle ),
+%\end{equation}
+
+\begin{equation}
+R_E(t) = R_{E,\protect\text{mean}} ( Q_{10}(t) / Q_{10,\protect\text{mean}} ),
+\end{equation}
+
+and $Q_{10}$ is computed as
+
+%\begin{equation}
+%Q_{10}(t) = 1.5^\frac{(T_{2m}(t)-273.15)}{10.0} ,
+%\end{equation}
+
+\begin{equation}
+Q_{10}(t) = 1.5^{(T_{2m}(t)-273.15)/10.0} ,
+\end{equation}
+
+where $T_{2m}$ is temperature at 2 meters above the land surface in
+Kelvin, $I$ is surface incoming solar radiation, $t$ is time in
+hourly intervals, and $x_{\protect\text{mean}}$ represents the monthly mean
+of quantity $x$, including the monthly-mean fluxes derived from the
+MiCASA model.
+
+\subsubsection{Smooth month-to-month variations}
+
+While the scheme outlined above imposes realistic diurnal- and
+synoptic-scale variations on monthly-mean GPP and $R_E$, it still
+allows for abrupt changes from one month to the next.  For \ctver, we
+add a further processing step designed to remove such unrealistic step
+changes.  We fit smooth curves to the monthly GPP and $R_E$ using
+monotone piecewise cubic Hermite interpolation \citep{fritsch80a} of
+the cumulative flux.  Previous releases used the piecewise integral
+quadratic splines (PIQS) of \citet{rasmussen91a} for this purpose.
+PIQS fits are continuous in the first derivative and preserve the
+monthly mean flux, but in strongly seasonal grid cells they can
+overshoot through zero and produce GPP of the wrong sign.  We continue
+to use PIQS to smooth over year-to-year step changes in fossil fuel
+emissions (Section~\ref{sec:ff_miller}).
+
+In the new scheme, the cumulative flux $F(t) = \int^{t} f\,dt'$ is
+interpolated through its exact values at month boundaries with
+slope-limited knots and differentiated analytically.  Within month
+$k$, with $s = (t - t_k)/h_k$ the fractional position in a month of
+length $h_k$, $f_{\protect\text{mean},k}$ the monthly mean, and $d_k$,
+$d_{k+1}$ the limited knot slopes of $F$, the smoothed flux is
+
+\begin{equation}
+f(s) = (6s - 6s^2)\, f_{\protect\text{mean},k} + (3s^2 - 4s + 1)\, d_k + (3s^2 - 2s)\, d_{k+1},
+\end{equation}
+
+where the Fritsch-Carlson rule sets $d_k = 0$ wherever adjacent
+monthly means differ in sign and otherwise limits $|d_k| \le 3
+\min(|f_{\protect\text{mean},k-1}|, |f_{\protect\text{mean},k}|)$ so
+that $F$ remains monotone.  These fits are continuous across month
+boundaries, preserve the monthly mean flux exactly, and because $F$ is
+monotone the smoothed flux cannot change sign within a month.  The
+final smoothed GPP is
+
+%\begin{equation}
+%\text{GPP}_F(t)= \text{GPP}(t) - \overline{\text{GPP}} + \text{GPP}_\text{PIQS}(t),
+%\end{equation}
+%\begin{equation}
+%\text{GPP}_F(t)= \text{GPP}(t) - \langle \text{GPP}\rangle + \text{GPP}_\text{PIQS}(t),
+%\end{equation}
+\begin{equation}
+\protect\text{GPP}_F(t)= \protect\text{GPP}(t) - \protect\text{GPP}_\protect\text{mean} + \protect\text{GPP}_\protect\text{PCHIP}(t),
+\end{equation}
+
+and the final smoothed ecosystem respiration is 
+
+%\begin{equation}
+%R_{E,F}(t)= R_E(t) - \overline{R_E} +  R_{E,\text{PIQS}}(t).
+%\end{equation}
+
+%\begin{equation}
+%R_{E,F}(t)= R_E(t) - \langle R_E\rangle +  R_{E,\text{PIQS}}(t).
+%\end{equation}
+
+\begin{equation}
+R_{E,F}(t)= R_E(t) - R_{E,\protect\text{mean}} +  R_{E,\protect\text{PCHIP}}(t).
+\end{equation}
+
+Together, these form the terrestrial NEE imposed as a first-guess flux
+in \ctver:
+
+\begin{equation}
+\protect\text{NEE}_F(t) = \protect\text{GPP}_F(t) + R_{E,F}(t).
+\end{equation}
